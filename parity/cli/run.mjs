@@ -21,7 +21,12 @@ const [save, only, csv, other] = [flag('--save'), flag('--only', true), flag('--
 const program = args.map(arg => (fs.existsSync(arg) ? path.resolve(arg) : arg));
 const expectedFile = other ?? path.join(path.dirname(fileURLToPath(import.meta.url)), 'expected.json');
 const isWindows = process.platform === 'win32';
+const {version} = JSON.parse(fs.readFileSync(new URL('../../dart-sass.json', import.meta.url), 'utf8'));
 const expected = fs.existsSync(expectedFile) ? JSON.parse(fs.readFileSync(expectedFile, 'utf8')) : {};
+if (!save && expected['--version']?.stdout.trim() !== version) {
+  console.error(`${expectedFile} is not from Dart Sass ${version}. Run this with --save and that version of it.`);
+  process.exit(1);
+}
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const children = new Set();
 // The whole group, because a program may only start another one.

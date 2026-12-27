@@ -16,12 +16,12 @@ For people who change it. [README.md](README.md) is for those who use it, and [R
 | [lib/answers.cjs](lib/answers.cjs) | Asks importers and calls functions |
 | [lib/packages.cjs](lib/packages.cjs) | `NodePackageImporter`: finds the files of `pkg:` URLs |
 | [lib/values.cjs](lib/values.cjs), [values.rs](native/src/values.rs) | Take the values of a call to JavaScript and back |
-| [lib/value](lib/value) | The classes of Sass values, copied from `sass-embedded` with [copy-values.sh](copy-values.sh) |
+| [lib/value](lib/value) | The classes of Sass values, copied from `sass-embedded` with [copy-from-sass.sh](copy-from-sass.sh) |
 | [lib/for-values.cjs](lib/for-values.cjs) | What those classes use from the rest of `sass-embedded` |
 | [lib/sessions.cjs](lib/sessions.cjs) | Chooses which compile uses what an earlier one did |
 | [lib/run.cjs](lib/run.cjs) | Runs compiles in Node.js, now or later |
 | [lib/messages.cjs](lib/messages.cjs) | Errors and warnings |
-| [types](types) | The types of `sass`, without what is missing here |
+| [types](types) | The types of `sass`, without what is missing here. The same script copies them, and [the text of `--help`](lib/command/usage.txt) |
 
 ## Choices
 
@@ -90,7 +90,7 @@ node ../parity/cli/times.mjs ./sass.js     # times of the command; without a pro
 npm pack --pack-destination /tmp && node ../parity/tools/use.mjs sass /tmp/sass-rs-0.1.0.tgz # Vite, installed
 node ../parity/tools/use.mjs --functions sass /tmp/sass-rs-0.1.0.tgz # the same with functions and pkg:
 node test/places/run.mjs TOOLS CORPUS /tmp/sass-rs-0.1.0.tgz # in browsers, a Worker and Node.js; --times for times
-./copy-values.sh SASS_EMBEDDED_DIR SASS_DIR   # the classes of values of another version
+./copy-from-sass.sh                          # what comes from `sass`, again for another version of it
 ```
 
 [known.json](test/known.json) holds what the first test may find, with reasons. `ALL=1` shows it.

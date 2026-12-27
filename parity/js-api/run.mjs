@@ -86,7 +86,11 @@ await Promise.all(Array.from({length: 6}, runNext));
 
 // Tests that Dart Sass has in each file. One that doesn't load reports
 // none, so its tests are missing in the groups but count in the total.
-const known = JSON.parse(fs.readFileSync(path.join(here, 'tests.json'), 'utf8'));
+const known = {};
+for (const line of fs.readFileSync(path.join(here, 'results/sass.csv'), 'utf8').trim().split('\n').slice(1)) {
+  const file = line.slice(0, line.indexOf(','));
+  known[file] = (known[file] ?? 0) + 1;
+}
 const groups = new Map();
 const rows = [];
 let [passed, total] = [0, 0];
