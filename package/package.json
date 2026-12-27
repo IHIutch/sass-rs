@@ -23,6 +23,9 @@
       "default": "./browser.mjs"
     }
   },
-  "scripts": {"prepublishOnly": "echo 'Publish the file that the workflow tested, not this folder.' && exit 1"},
-  "files": ["*.cjs", "*.mjs", "!licenses.mjs", "sass.js", "lib", "types", "engine.*.node", "engine.wasm", "THIRD-PARTY-LICENSES.md"]
+  "scripts": {
+    "prepack": "node -e \"for (const file of ['LICENSE.md', 'THIRD-PARTY-NOTICES.md', 'README.md']) require('node:fs').copyFileSync('../' + file, file)\"",
+    "prepublishOnly": "echo 'Publish the file that the workflow tested, not this folder.' && exit 1"
+  },
+  "files": ["*.cjs", "*.mjs", "!licenses.mjs", "sass.js", "lib", "types", "engine.*.node", "engine.wasm", "LICENSE.md", "THIRD-PARTY-NOTICES.md"]
 }

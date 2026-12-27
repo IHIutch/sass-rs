@@ -1,4 +1,4 @@
-// What someone writes in TypeScript with this package. It only has to compile:
+// Check the TypeScript API without emitting JavaScript.
 //   tsc --noEmit --strict --module nodenext --target esnext --typeRoots none test/types.mts
 import {OrderedMap} from 'immutable';
 import * as sass from 'sass-rs';

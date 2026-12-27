@@ -1,5 +1,4 @@
-// Edits files on disk and compiles after each edit, with compilers that stay and
-// with Dart Sass, which has to give the same:
+// Reuse compilers across edits on disk and compare each rebuild with Dart Sass.
 //   node test/edits.mjs DIRECTORY_OF_SASS [PACKAGE]
 import {subscribe} from 'node:diagnostics_channel';
 import fs from 'node:fs';

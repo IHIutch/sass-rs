@@ -1,5 +1,4 @@
-// Compiles in the same way wherever it runs: in Node.js, in a browser and in a
-// Cloudflare Worker, with `sass` and with this package.
+// Run the same cases with sass and sass-rs in Node.js, browsers and Cloudflare Workers.
 
 /** An importer for files in memory: an object with texts by path. */
 export function memory(files, later) {

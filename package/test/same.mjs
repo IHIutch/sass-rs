@@ -1,6 +1,6 @@
-// Does the same with Dart Sass and with this package, and shows what differs:
+// Run each case against Dart Sass and the package and report differences.
+// Pass test/wasm.cjs as PACKAGE to test WebAssembly.
 //   node test/same.mjs DIRECTORY_OF_SASS [PACKAGE]
-// The package can be wasm.cjs next to this file.
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';

@@ -4,3 +4,6 @@ node_modules
 engine.wasm
 *.tgz
 /corpus
+/package/LICENSE.md
+/package/THIRD-PARTY-NOTICES.md
+/package/README.md

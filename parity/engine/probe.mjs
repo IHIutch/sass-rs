@@ -1,5 +1,4 @@
-// Compares the npm package of the engine with `sass` where the recordings have nothing:
-// options about messages, errors, and valid Sass that the engine once refused.
+// Compare diagnostic options, errors and previously unsupported Sass inputs with Dart Sass.
 // usage: node probe.mjs [PACKAGE_DIR]
 import fs from 'node:fs';
 import {createRequire} from 'node:module';

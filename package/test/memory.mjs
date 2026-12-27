@@ -1,7 +1,6 @@
-// Compiles three projects from memory in WebAssembly, and all that places/cases.mjs
-// has, and compares it with Dart Sass:
+// Compare WebAssembly with Dart Sass on three in-memory projects and the cases in places/cases.mjs.
+// With --experimental-wasm-jspi, Node.js waits for promises. Otherwise compilation restarts.
 //   node test/memory.mjs DIRECTORY_OF_SASS CORPUS
-// With `--experimental-wasm-jspi`, Node.js waits for promises. Without, compiles start over.
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {checks, project, results} from './places/cases.mjs';

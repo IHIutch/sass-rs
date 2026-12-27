@@ -1,4 +1,4 @@
-// The projects of the corpus as files in memory.
+// Load the test projects into an in-memory file system.
 import fs from 'node:fs';
 import path from 'node:path';
 

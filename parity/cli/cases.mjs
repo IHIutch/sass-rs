@@ -1,6 +1,5 @@
-// What to run in the prepared folder. Each case names the flag or the situation
-// that it is about. `files` come on top of the folder, `then` are more calls in
-// the same folder. `close` is what nobody reads.
+// Each case can add files to the shared fixture with files, run more commands in the same
+// directory with then, or close an unread stream with close.
 
 const repeated = Array.from({length: 7}, (_, i) => `.r${i} { width: (${i}px / 2); }`).join('\n');
 

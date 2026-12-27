@@ -1,6 +1,5 @@
-// Runs one file of sass-spec's JavaScript API tests and writes a line of JSON
-// for each test. It does what js-api-spec.ts does, but reports each test, and
-// which exports and options of the package it used. Started by run.mjs.
+// Run one sass-spec JavaScript API test file for run.mjs. Emit one JSON record per test
+// with its result and the package exports and options it used.
 const fs = require('fs');
 const path = require('path');
 const [suite, packageLink, file, out] = process.argv.slice(2);

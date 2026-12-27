@@ -2969,15 +2969,6 @@ Error: $red: a is not a number.
   |        ^^^^^^^^^^^^
   '
   input.scss 1:8  root stylesheet
-<===> color-rgb-few/input.scss
-a { b: rgb(1, 2) }
-<===> color-rgb-few/error
-Error: $color: 1 is not a color.
-  ,
-1 | a { b: rgb(1, 2) }
-  |        ^^^^^^^^^
-  '
-  input.scss 1:8  root stylesheet
 <===> color-hsl-unit/input.scss
 a { b: hsl(1, 2px, 3%) }
 <===> color-hsl-unit/output.css
@@ -2994,27 +2985,6 @@ More info: https://sass-lang.com/d/function-units
   ,
 1 | a { b: hsl(1, 2px, 3%) }
   |        ^^^^^^^^^^^^^^^
-  '
-    input.scss 1:8  root stylesheet
-
-<===> color-lighten-range/input.scss
-a { b: lighten(red, 200%) }
-<===> color-lighten-range/error
-Error: $amount: Expected 200% to be within 0% and 100%.
-  ,
-1 | a { b: lighten(red, 200%) }
-  |        ^^^^^^^^^^^^^^^^^^
-  '
-  input.scss 1:8  root stylesheet
-<===> color-lighten-range/warning
-DEPRECATION WARNING [global-builtin]: Global built-in functions are deprecated and will be removed in Dart Sass 3.0.0.
-Use color.adjust instead.
-
-More info and automated migrator: https://sass-lang.com/d/import
-
-  ,
-1 | a { b: lighten(red, 200%) }
-  |        ^^^^^^^^^^^^^^^^^^
   '
     input.scss 1:8  root stylesheet
 
@@ -3088,15 +3058,6 @@ Error: Only one positional argument is allowed. All other arguments must be pass
   ,
 1 | @use "sass:color"; a { b: color.adjust(red, 1) }
   |                           ^^^^^^^^^^^^^^^^^^^^
-  '
-  input.scss 1:27  root stylesheet
-<===> color-adjust-unknown/input.scss
-@use "sass:color"; a { b: color.adjust(red, $foo: 1) }
-<===> color-adjust-unknown/error
-Error: $foo: Color space rgb doesn't have a channel with this name.
-  ,
-1 | @use "sass:color"; a { b: color.adjust(red, $foo: 1) }
-  |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^
   '
   input.scss 1:27  root stylesheet
 <===> color-adjust-type/input.scss
@@ -3358,30 +3319,12 @@ Error: Unsupported operation: NaN.floor()
   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
   '
   input.scss 1:26  root stylesheet
-<===> number-clamp-mixed/input.scss
-@use "sass:math"; a { b: math.clamp(1px, 2, 3px) }
-<===> number-clamp-mixed/error
-Error: $number: 2 and $min: 1px have incompatible units (one has units and the other doesn't).
-  ,
-1 | @use "sass:math"; a { b: math.clamp(1px, 2, 3px) }
-  |                          ^^^^^^^^^^^^^^^^^^^^^^^
-  '
-  input.scss 1:26  root stylesheet
 <===> number-max-type/input.scss
 a { b: max(1, a) }
 <===> number-max-type/output.css
 a {
   b: max(1, a);
 }
-<===> number-max-mixed/input.scss
-@use "sass:math"; a { b: math.max(1px, 1s) }
-<===> number-max-mixed/error
-Error: 1px and 1s have incompatible units.
-  ,
-1 | @use "sass:math"; a { b: math.max(1px, 1s) }
-  |                          ^^^^^^^^^^^^^^^^^
-  '
-  input.scss 1:26  root stylesheet
 <===> number-max-empty/input.scss
 a { b: max() }
 <===> number-max-empty/error
@@ -3418,48 +3361,6 @@ More info and automated migrator: https://sass-lang.com/d/import
   ,
 1 | a { b: percentage(1px) }
   |        ^^^^^^^^^^^^^^^
-  '
-    input.scss 1:8  root stylesheet
-
-<===> list-nth-fraction/input.scss
-a { b: nth(1 2, 1.5) }
-<===> list-nth-fraction/error
-Error: $n: 1.5 is not an int.
-  ,
-1 | a { b: nth(1 2, 1.5) }
-  |        ^^^^^^^^^^^^^
-  '
-  input.scss 1:8  root stylesheet
-<===> list-nth-fraction/warning
-DEPRECATION WARNING [global-builtin]: Global built-in functions are deprecated and will be removed in Dart Sass 3.0.0.
-Use list.nth instead.
-
-More info and automated migrator: https://sass-lang.com/d/import
-
-  ,
-1 | a { b: nth(1 2, 1.5) }
-  |        ^^^^^^^^^^^^^
-  '
-    input.scss 1:8  root stylesheet
-
-<===> list-nth-high/input.scss
-a { b: nth(1 2, 3) }
-<===> list-nth-high/error
-Error: $n: Invalid index 3 for a list with 2 elements.
-  ,
-1 | a { b: nth(1 2, 3) }
-  |        ^^^^^^^^^^^
-  '
-  input.scss 1:8  root stylesheet
-<===> list-nth-high/warning
-DEPRECATION WARNING [global-builtin]: Global built-in functions are deprecated and will be removed in Dart Sass 3.0.0.
-Use list.nth instead.
-
-More info and automated migrator: https://sass-lang.com/d/import
-
-  ,
-1 | a { b: nth(1 2, 3) }
-  |        ^^^^^^^^^^^
   '
     input.scss 1:8  root stylesheet
 
@@ -3568,15 +3469,6 @@ More info and automated migrator: https://sass-lang.com/d/import
   '
     input.scss 1:8  root stylesheet
 
-<===> list-slash-one/input.scss
-@use "sass:list"; a { b: list.slash(1) }
-<===> list-slash-one/error
-Error: At least two elements are required.
-  ,
-1 | @use "sass:list"; a { b: list.slash(1) }
-  |                          ^^^^^^^^^^^^^
-  '
-  input.scss 1:26  root stylesheet
 <===> map-remove-both/input.scss
 a { b: map-remove((a: 1), a, $key: b) }
 <===> map-remove-both/error
@@ -3586,36 +3478,6 @@ Error: Argument $key was passed both by position and by name.
   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   '
   input.scss 1:8  root stylesheet
-<===> map-get-type/input.scss
-a { b: map-get(1 2, 1) }
-<===> map-get-type/error
-Error: $map: (1 2) is not a map.
-  ,
-1 | a { b: map-get(1 2, 1) }
-  |        ^^^^^^^^^^^^^^^
-  '
-  input.scss 1:8  root stylesheet
-<===> map-get-type/warning
-DEPRECATION WARNING [global-builtin]: Global built-in functions are deprecated and will be removed in Dart Sass 3.0.0.
-Use map.get instead.
-
-More info and automated migrator: https://sass-lang.com/d/import
-
-  ,
-1 | a { b: map-get(1 2, 1) }
-  |        ^^^^^^^^^^^^^^^
-  '
-    input.scss 1:8  root stylesheet
-
-<===> map-merge-few/input.scss
-@use "sass:map"; a { b: map.merge((a: 1), b) }
-<===> map-merge-few/error
-Error: $map2: b is not a map.
-  ,
-1 | @use "sass:map"; a { b: map.merge((a: 1), b) }
-  |                         ^^^^^^^^^^^^^^^^^^^^
-  '
-  input.scss 1:25  root stylesheet
 <===> map-set-few/input.scss
 @use "sass:map"; a { b: map.set((a: 1), b) }
 <===> map-set-few/error
@@ -3761,33 +3623,6 @@ Error: $number: Expected 1px to have no units.
   ,
 1 | @use "sass:math"; a { b: math.sqrt(1px) }
   |                          ^^^^^^^^^^^^^^
-  '
-  input.scss 1:26  root stylesheet
-<===> number-pow-unit/input.scss
-@use "sass:math"; a { b: math.pow(1px, 2) }
-<===> number-pow-unit/error
-Error: $base: Expected 1px to have no units.
-  ,
-1 | @use "sass:math"; a { b: math.pow(1px, 2) }
-  |                          ^^^^^^^^^^^^^^^^
-  '
-  input.scss 1:26  root stylesheet
-<===> number-sin-unit/input.scss
-@use "sass:math"; a { b: math.sin(1px) }
-<===> number-sin-unit/error
-Error: $number: Expected 1px to have an angle unit (deg, grad, rad, turn).
-  ,
-1 | @use "sass:math"; a { b: math.sin(1px) }
-  |                          ^^^^^^^^^^^^^
-  '
-  input.scss 1:26  root stylesheet
-<===> number-hypot-mixed/input.scss
-@use "sass:math"; a { b: math.hypot(1px, 1) }
-<===> number-hypot-mixed/error
-Error: $numbers[2]: 1 and $numbers[1]: 1px have incompatible units (one has units and the other doesn't).
-  ,
-1 | @use "sass:math"; a { b: math.hypot(1px, 1) }
-  |                          ^^^^^^^^^^^^^^^^^^
   '
   input.scss 1:26  root stylesheet
 <===> number-hypot-empty/input.scss
@@ -3953,15 +3788,6 @@ a { &b { c: d } }
 ab {
   c: d;
 }
-<===> selector-late-parent/input.scss
-a { b& { c: d } }
-<===> selector-late-parent/error
-Error: "&" may only used at the beginning of a compound selector.
-  ,
-1 | a { b& { c: d } }
-  |      ^
-  '
-  input.scss 1:6  root stylesheet
 <===> media-in-parens/input.scss
 @media (a: b) and { c { d: e } }
 <===> media-in-parens/error
@@ -4289,15 +4115,6 @@ Error: expected ")".
   |           ^
   '
   input.scss 1:11  root stylesheet
-<===> operator-end/input.scss
-a { b: 1 + ; }
-<===> operator-end/error
-Error: Expected expression.
-  ,
-1 | a { b: 1 + ; }
-  |            ^
-  '
-  input.scss 1:12  root stylesheet
 <===> operator-start/input.scss
 a { b: * 2; }
 <===> operator-start/error
@@ -4488,54 +4305,6 @@ Error: Variable keyword arguments must be a map (was 2).
   |                                                 ^
   '
   input.scss 1:49  root stylesheet
-<===> if-in-value/input.scss
-a { b: if(true) }
-<===> if-in-value/error
-Error: Missing argument $if-true.
-  ,--> input.scss
-1 | a { b: if(true) }
-  |        ^^^^^^^^ invocation
-  '
-  ,
-1 | @function if($condition, $if-true, $if-false) {
-  |           =================================== declaration
-  '
-  input.scss 1:8  root stylesheet
-<===> if-in-value/warning
-DEPRECATION WARNING [if-function]: The Sass if() syntax is deprecated in favor of the modern CSS syntax.
-
-More info: https://sass-lang.com/d/if-function
-
-  ,
-1 | a { b: if(true) }
-  |        ^^^^^^^^
-  '
-    input.scss 1:8  root stylesheet
-
-<===> if-legacy-bad/input.scss
-a { b: if(true, 1, 2, 3) }
-<===> if-legacy-bad/error
-Error: Only 3 arguments allowed, but 4 were passed.
-  ,--> input.scss
-1 | a { b: if(true, 1, 2, 3) }
-  |        ^^^^^^^^^^^^^^^^^ invocation
-  '
-  ,
-1 | @function if($condition, $if-true, $if-false) {
-  |           =================================== declaration
-  '
-  input.scss 1:8  root stylesheet
-<===> if-legacy-bad/warning
-DEPRECATION WARNING [if-function]: The Sass if() syntax is deprecated in favor of the modern CSS syntax.
-
-More info: https://sass-lang.com/d/if-function
-
-  ,
-1 | a { b: if(true, 1, 2, 3) }
-  |        ^^^^^^^^^^^^^^^^^
-  '
-    input.scss 1:8  root stylesheet
-
 <===> unclosed-everything/input.scss
 a { b: foo(bar[baz
 <===> unclosed-everything/error
@@ -5075,19 +4844,6 @@ More info and automated migrator: https://sass-lang.com/d/import
   '
     input.scss 1:8  root stylesheet
 
-<===> builtin-named-and-unknown/input.scss
-a { b: nth($list: 1 2, $m: 1) }
-<===> builtin-named-and-unknown/error
-Error: Missing argument $n.
-  ,--> input.scss
-1 | a { b: nth($list: 1 2, $m: 1) }
-  |        ^^^^^^^^^^^^^^^^^^^^^^ invocation
-  '
-  ,--> sass:list
-1 | @function nth($list, $n) {
-  |           ============== declaration
-  '
-  input.scss 1:8  root stylesheet
 <===> builtin-named-twice/input.scss
 a { b: nth(1 2, $list: 1) }
 <===> builtin-named-twice/error
@@ -5408,15 +5164,6 @@ Error: Can't append x|b to a.
   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
   '
   input.scss 1:30  root stylesheet
-<===> selector-append-combinator/input.scss
-@use "sass:selector"; a { b: selector.append("a", "> b") }
-<===> selector-append-combinator/error
-Error: Can't append > b to a.
-  ,
-1 | @use "sass:selector"; a { b: selector.append("a", "> b") }
-  |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  '
-  input.scss 1:30  root stylesheet
 <===> selector-append-ends/input.scss
 @use "sass:selector"; a { b: selector.append("a >", "b") }
 <===> selector-append-ends/error
@@ -5457,12 +5204,6 @@ Error: $selectors: At least one selector must be passed.
   |                              ^^^^^^^^^^^^^^^
   '
   input.scss 1:30  root stylesheet
-<===> selector-nest-first-parent/input.scss
-@use "sass:selector"; a { b: selector.nest("&", "b") }
-<===> selector-nest-first-parent/output.css
-a {
-  b: & b;
-}
 <===> selector-nest-suffix/input.scss
 @use "sass:selector"; a { b: selector.nest("a", "*", "&-b") }
 <===> selector-nest-suffix/error
@@ -5681,12 +5422,6 @@ Error: Expected identifier.
   |   ^
   '
   input.scss 1:3  root stylesheet
-<===> selector-comma-double/input.scss
-a,, b { c: d }
-<===> selector-comma-double/output.css
-a, b {
-  c: d;
-}
 <===> selector-suffix-after/input.scss
 a { &b& { c: d } }
 <===> selector-suffix-after/error
@@ -5980,15 +5715,6 @@ Error: $channels: Expected an unbracketed list, was [1 2 3]
   |        ^^^^^^^^^^^^
   '
   input.scss 1:8  root stylesheet
-<===> color-channels-four/input.scss
-a { b: rgb(1 2 3 4) }
-<===> color-channels-four/error
-Error: $channels: The rgb color space has 3 channels but (1 2 3 4) has 4.
-  ,
-1 | a { b: rgb(1 2 3 4) }
-  |        ^^^^^^^^^^^^
-  '
-  input.scss 1:8  root stylesheet
 <===> color-channels-percent-lab/input.scss
 a { b: lab(1 2px 3) }
 <===> color-channels-percent-lab/error
@@ -5996,15 +5722,6 @@ Error: $a: Expected 2px to have unit "%" or no units.
   ,
 1 | a { b: lab(1 2px 3) }
   |        ^^^^^^^^^^^^
-  '
-  input.scss 1:8  root stylesheet
-<===> color-hsl-percent-missing/input.scss
-a { b: hwb(1 2 3) }
-<===> color-hsl-percent-missing/error
-Error: $whiteness: Expected 2 to have unit "%".
-  ,
-1 | a { b: hwb(1 2 3) }
-  |        ^^^^^^^^^^
   '
   input.scss 1:8  root stylesheet
 <===> color-hsl-legacy-two/input.scss

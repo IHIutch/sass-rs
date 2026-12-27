@@ -1,8 +1,7 @@
-// Compiles 500 of the most used stylesheets on npm with `sass` and with a package, printed
-// normally and compressed, and compares the CSS, source map, loaded files, errors and messages.
+// Compare expanded and compressed CSS, source maps, loaded files and diagnostics for 500 stylesheets.
+// stylesheets.txt ranks packages by December 2026 downloads. packages.json pins the versions.
+// Install them in PARITY_WORK with package scripts disabled.
 //   node run.mjs [PACKAGE_DIR]
-// stylesheets.txt has them, by how often their packages were loaded in December 2026, and
-// packages.json the versions. They go to PARITY_WORK, and none of their scripts run.
 import {execFileSync, fork} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';

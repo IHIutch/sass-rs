@@ -1,7 +1,6 @@
-// Compiles the fifteen projects with `compile()` and `loadPaths`, with Dart Sass
-// and with this package, and compares all of the result and what they print:
+// Compare compile() results and console output with Dart Sass using loadPaths.
+// Run ../../engine/gates/corpus.sh to fetch the 15 projects.
 //   node test/projects.mjs DIRECTORY_OF_SASS CORPUS [PACKAGE]
-// `../../engine/gates/corpus.sh` fetches the projects.
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';

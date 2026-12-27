@@ -1,8 +1,6 @@
-// Loads this package and another addon with the same allocator into one process,
-// in both orders, and compiles 200 times with both:
+// Load sass-rs and ihiutch-grass@0.15.0 in both orders and compile 200 times with each.
+// Both addons use mimalloc 3, which stores data at fixed thread-local addresses on macOS.
 //   node test/beside.mjs DIRECTORY_OF_GRASS [PACKAGE]
-// The other one is `ihiutch-grass@0.15.0`, whose mimalloc 3 keeps its data in
-// fixed places of each thread on macOS.
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';

@@ -1,15 +1,10 @@
-// Uses Vite on the small project like a person would, with a compiler that npm
-// installed, and says what differs: the files of a build, the answers of the
-// dev server after each edit, what Vite prints and what its error page gets.
+// Compare Vite build files, dev server responses after edits, console output and error overlays.
+// Run each package in its own project in parallel. The first package is the baseline.
+// Use --show to print differences and --functions to test custom functions and pkg: imports.
+// Use --times to measure the delay between saving an edit and seeing it on the page, one package at a time.
 //   node use.mjs PACKAGE...     each one `sass`, `sass-embedded` or a `.tgz`
 //   node use.mjs --functions PACKAGE...
 //   node use.mjs --times PACKAGE...
-// Each package gets a project of its own, and all run at the same time. The
-// first is what the others are compared with, and `--show` prints differences.
-// With `--functions`, the project calls functions of its `vite.config.js` and
-// loads Bootstrap with `pkg:`.
-// `--times` measures how long an edit takes until the page has its new style,
-// one package after the other.
 import {execFile, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

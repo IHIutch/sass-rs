@@ -197,6 +197,9 @@ jobs:
           mv built/* package && cd package
           if strings -a engine.* | grep -E '/Users/|/home/|/root/|[A-Z]:\\Users\\'; then echo "A path of a computer"; exit 1; fi
           npm pack --pack-destination "$RUNNER_TEMP"
+          for file in LICENSE.md THIRD-PARTY-NOTICES.md README.md; do
+            tar -xOf "$RUNNER_TEMP"/sass-rs-*.tgz "package/$file" | cmp "../$file" -
+          done
       - name: What npm calls the integrity of this file
         run: echo "sha512-$(openssl dgst -sha512 -binary "$RUNNER_TEMP"/sass-rs-*.tgz | base64 -w0)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

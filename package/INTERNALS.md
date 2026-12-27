@@ -116,7 +116,7 @@ node test/beside.mjs DIRECTORY_OF_GRASS       # next to another addon with mimal
 node test/projects.mjs DIRECTORY_OF_SASS CORPUS # the fifteen projects of the engine; ../engine/gates/corpus.sh fetches them
 node test/same.mjs DIRECTORY_OF_SASS ./test/wasm.cjs # the same in WebAssembly, in Node.js
 node test/registry.mjs TOOLS PACKAGE.tgz       # from a registry on this computer, into projects with npm, pnpm and Yarn
-node licenses.mjs                             # writes THIRD-PARTY-LICENSES.md; --check compares
+node licenses.mjs                             # updates notices in ../THIRD-PARTY-NOTICES.md or verifies them with --check
 node test/memory.mjs DIRECTORY_OF_SASS CORPUS # three projects and 66 cases without files, in WebAssembly in Node.js
 tsc --noEmit --strict --module nodenext --target esnext --typeRoots none test/types.mts
 node ../parity/js-api/run.mjs "$PWD"       # the tests of the API in sass-spec

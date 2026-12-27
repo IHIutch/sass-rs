@@ -1,8 +1,7 @@
 # The engine
 
-A Sass compiler in Rust without dependencies. It passes **all 14,497 cases of
-[sass-spec](https://github.com/sass/sass-spec)**, the shared test suite of Sass, and compiles fifteen real projects to the
-same bytes, warnings and source maps as **Dart Sass 1.109.0**. What Dart Sass does is what counts as correct.
+The Rust compiler has no dependencies. It passes all 14,497 [sass-spec](https://github.com/sass/sass-spec) cases.
+Across 15 projects, its CSS, warnings and source maps match Dart Sass 1.109.0 byte for byte.
 
 ## How it is built
 
@@ -13,72 +12,75 @@ engine ──▶ sheet ────────┐
        └────▶ files ─────────────▲
 ```
 
-| Layer | What it does |
+| Module | Responsibility |
 |---|---|
-| [src/values](src/values) | Values, operators, calculations and built-in functions |
-| [src/host.rs](src/host.rs) | Functions and importers of whoever calls the engine |
-| [src/files.rs](src/files.rs), [src/url.rs](src/url.rs) | Finds the files that `@use` and `@import` name |
-| [src/vars](src/vars) | The names of each module, `@use` and `@forward`, and remembered results |
-| [src/program](src/program) | Parses a file into flat lists and turns variables into slots |
-| [src/sheet](src/sheet) | Selectors, media queries, `@extend`, the output, the order of rules and source maps |
-| [src/engine](src/engine) | Runs the program, and makes warnings and errors |
-| [src/report.rs](src/report.rs), [src/restate.rs](src/restate.rs) | Draw the marked source, and write code again as a warning recommends |
+| [src/values](src/values) | Sass values, operators, calculations and built-in functions |
+| [src/host.rs](src/host.rs) | Custom functions and importers supplied by the caller |
+| [src/files.rs](src/files.rs), [src/url.rs](src/url.rs) | File resolution for `@use` and `@import` |
+| [src/vars](src/vars) | Module namespaces, `@use`, `@forward` and cached results |
+| [src/program](src/program) | Parsing files into flat lists and assigning slots to variables |
+| [src/sheet](src/sheet) | Selectors, media queries, `@extend`, rule order, CSS output and source maps |
+| [src/engine](src/engine) | Program execution, warnings and errors |
+| [src/report.rs](src/report.rs), [src/restate.rs](src/restate.rs) | Source annotations and suggested fixes in warnings |
 
-Most of the speed comes from how things are stored: values of two 64-bit words, one arena for a
-whole compile, a flat syntax tree, numbers for text and selectors, and one buffer for the output.
+Each value fits in two 64-bit words. The compiler uses one arena per compilation, a flat syntax tree,
+numeric IDs for text and selectors, and a single output buffer.
 
 ## Using it from a package
 
-An npm package that takes the place of `sass` needs more than CSS. [`Options`](src/lib.rs) has what it can ask for,
-and who asks for none of it pays nothing. [package](../package) is the npm package that does it all.
+The [npm package](../package) translates JavaScript options into Rust [`Options`](src/lib.rs).
+The engine skips work for options the caller leaves out.
 
-| What the JavaScript API has | What to give the engine |
+| JavaScript API | Rust equivalent |
 |---|---|
-| `compileString` with `url` and `importer` | `entry`: an importer. The path that `compile` and `watch` take is the URL then, or empty. The engine never asks for that URL, only `load`s it |
+| `compileString` with `url` and `importer` | Set `entry` to the importer. Pass the URL or an empty path to `compile` or `watch`. The engine calls `load` directly for the entry URL. |
 | `importers`, `loadPaths` | `importers`, `load_paths` |
-| `containingUrl` | `Context::containing_url`. If the importer is in another language, send it `Context::peek` with the question, and call `containing_url` when the answer says that someone looked |
-| `nonCanonicalScheme` | `Importer::is_non_canonical`. For an importer with `findFileUrl` that is every scheme but `file` |
-| `quietDeps`, `verbose` | `quiet_deps`, `messages: Messages::All` |
-| `silenceDeprecations`, `fatalDeprecations` | `silence`, `fatal`: names such as `slash-div`. The engine ignores others. A package has to check them, warn about them, and turn a version into names |
-| `futureDeprecations` | Nothing. Dart Sass 1.109.0 has no deprecation of that kind, so a package only checks the names |
-| `alertAscii`, `alertColor` | `Style::ascii`, `Style::color`. The engine does not look whether there is a terminal |
-| `loadedUrls` | `Output::loaded`, which starts with the URL of the entry |
-| `logger` | `Output::messages`, or `Failure::messages` if there is an error, all at once at the end |
-| `Exception` | `Failure::error`. Its kind is `Unsupported` if [the engine lacks something](#what-it-leaves-out) |
-| `sourceMap` | `source_map`. `Loaded::source_map_url` is the name of a file in it, also for the entry. Without that the map holds the text |
+| `containingUrl` | Use `Context::containing_url`. For a cross-language call, send `Context::peek` with the request. Call `containing_url` only if the importer read it. |
+| `nonCanonicalScheme` | Implement `Importer::is_non_canonical`. For `findFileUrl`, return true for every scheme except `file`. |
+| `quietDeps`, `verbose` | Set `quiet_deps` and `messages: Messages::All`. |
+| `silenceDeprecations`, `fatalDeprecations` | Pass names such as `slash-div` to `silence` and `fatal`. The package expands versions into names and warns about unknown names, which the engine ignores. |
+| `futureDeprecations` | Dart Sass 1.109.0 has no future deprecations. The package only validates the names. |
+| `alertAscii`, `alertColor` | Set `Style::ascii` and `Style::color`. The engine doesn't check for a terminal. |
+| `loadedUrls` | `Output::loaded` lists the entry URL first. |
+| `logger` | Read `Output::messages` or `Failure::messages` at the end of compilation. |
+| `Exception` | Read `Failure::error`. The kind is `Unsupported` for [unsupported inputs](#what-it-leaves-out). |
+| `sourceMap` | Enable `source_map`. Set `Loaded::source_map_url` for each file, including the entry, to include its name in the map. Otherwise the map contains the source text. |
 
-A [`Message`](src/report.rs) has its text, the places it is about, and the calls that led there. Lines, columns and offsets
-count from zero and in UTF-16 units, as in JavaScript. The first place is the `span`. Others only have a label, for the drawing.
-`Message::text` draws all that Dart Sass prints, and `Message::stack` only the calls. Nothing is drawn before someone calls
-these.
+A [`Message`](src/report.rs) contains the diagnostic text, source locations and call stack.
+Lines, columns and offsets start at zero. Columns and offsets use UTF-16 units, as in JavaScript.
+The first location supplies the `span`. The rest label the source excerpt.
+`Message::text` formats the full Dart Sass diagnostic on demand. `Message::stack` formats just the stack.
 
-A dependency is what `quietDeps` means by it: a file that was not found relative to the one that loads it, and all that
-such a file loads. As in Dart Sass, `@warn` in it is reported anyway, and a fatal deprecation in it is no error. The one
-about selectors without white space is reported there too, and can be fatal.
+For `quietDeps`, a dependency is a file resolved outside the importing file's relative path, plus everything it loads.
+As in Dart Sass, `@warn` still emits a warning in a dependency. Fatal deprecations there normally don't cause errors.
+The warning about selectors without whitespace still appears and can be fatal.
 
-An importer that looks at the containing URL is asked again for each load, and any other one only once for each URL.
-[Two things differ from Dart Sass](#known-differences-from-dart-sass) in what importers are asked.
+The engine calls an importer once per URL unless it reads the containing URL. In that case it calls the importer
+on every load. See [how importer calls differ from Dart Sass](#known-differences-from-dart-sass).
 
 ## Compiling again after an edit
 
-`watch` in [src/lib.rs](src/lib.rs) keeps everything that a compile found out, for as long as it runs. The
-first compile records what each statement at the top level of a file reads, sets, says and prints. The
-next one goes through the whole program from the start and loads all files again, but parses only what changed.
-It runs a statement only if that is new or read something that is different now. For all others it repeats
-what they set, said and printed ([src/engine/watch.rs](src/engine/watch.rs)). So an error may stop it
-anywhere, and files may come and go. `@extend` runs again if its rules changed, and the CSS before the first
-and after the last change is copied.
+On the first compilation, [`watch`](src/lib.rs) records what each top-level statement reads and writes,
+along with its messages and CSS. After an edit, the engine reloads all files but parses only the changes.
+It walks the program in order, runs new statements and those whose inputs changed, and
+[replays the recorded results](src/engine/watch.rs) for the rest. Files can appear or disappear between builds,
+and an error can interrupt any build. The engine reruns `@extend` if its rules change.
+It copies the CSS before the first change and after the last one.
 
-**Importers get the same questions as in a whole compile, in the same order**, since they may answer something
-else each time. So whoever calls `watch` need not know what an importer found or that its files changed: it gets
-all of them again, and the engine compares their text. To give each compile an importer of its own, pass one that
-hands the questions on. A statement that calls a function of the host, `random()` or `unique-id()` runs in every
-compile, and what uses the result only if that is another one.
+Importers can return different results on each call. A rebuild makes the same calls in the same order as a full
+compilation and compares the returned text. Callers don't have to track changes to imported files.
+To use a different importer for each build, pass a wrapper that forwards requests to the current importer.
 
-Milliseconds with warnings. The edits are those of [gates/edits.txt](gates/edits.txt), and each number is the
-average with taking the edit back:
+Statements that call a host function, `random()` or `unique-id()` run on every build.
+Statements that depend on the result rerun only if it changes.
 
-| | Whole | Recorded | Value | New rule | Shared variable | New name | Mixin | New load | Error | Its repair | It keeps |
+### Rebuild times
+
+Times are in milliseconds with warnings enabled. Each edit time averages the cost of making and undoing
+the [change](gates/edits.txt). The first two columns compare a full compile with the initial `watch` compile.
+The last column shows how much memory `watch` retains.
+
+| Project | Full | Initial watch | Value | New rule | Shared variable | New name | Mixin | New load | Error | Fix | Memory |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Bootstrap | 4.7 | 5.2 | 0.21 | 0.16 | 3.5 | 0.35 | 0.63 | 0.20 | 2.7 | 0.21 | 5.6 MiB |
 | Bulma | 7.3 | 7.9 | 0.21 | 0.20 | 5.4 | 0.28 | 0.21 | 0.76 | 3.9 | 0.26 | 10.1 MiB |
@@ -98,9 +100,9 @@ average with taking the edit back:
 | Bulma with `@import` | 7.3 | 7.9 | 0.40 | 0.40 | 0.39 | 0.63 | 0.42 | 0.95 | 3.6 | 0.45 | 11.6 MiB |
 | USWDS with `@import` | 22 | 25 | 1.5 | 1.4 | 2.5 | 2.7 | 2.8 | 2.8 | 17 | 1.5 | 30.8 MiB |
 
-The same with an importer like that of Vite, which loads all files but the entry. Its own time is left out:
+A Vite-style importer loads every file except the entry point in this run. Times exclude the importer's own work.
 
-| | Whole | Value | New rule |
+| Project | Full | Value | New rule |
 |---|---:|---:|---:|
 | Bootstrap | 4.5 | 0.27 | 0.23 |
 | Bulma | 7.0 | 0.40 | 0.40 |
@@ -120,183 +122,178 @@ The same with an importer like that of Vite, which loads all files but the entry
 | Bulma with `@import` | 7.5 | 0.62 | 0.61 |
 | USWDS with `@import` | 24 | 3.0 | 2.9 |
 
-`compare rebuild --edit everywhere` changes digits, takes lines away, and adds rules, names, `@use` and files,
-in all files of the projects, and in stylesheets that load Bulma and USWDS with `@import`. It takes each of
-these 11,662 edits back and compares CSS, warnings and source map with those of a whole compile. With `--importer yes`
-it also compares what the importer was asked. **It tests rebuilds in all of them**: 85% of the 23,324 results
-come from a rebuild, with and without the importer. The others are 3,066 edits that make an error, and about 350
-fresh starts to free memory. In Font Awesome, Grafana and Reveal.js it is only 48 to 135 rebuilds each, as they have
-few files that count.
+### Checking rebuilds
 
-`gates/chained-edits.sh` finds what single edits miss: errors that take several edits in a row. It writes small
-stylesheets that load each other, changes them at random up to 31 times, and compares every rebuild with a whole compile:
-CSS, errors, warnings, source map, the list of loaded files and what an importer was asked. The entry and the other files come
-from importers or not, and warnings about dependencies or `@import` are wanted or not. It shrinks what is wrong to a small
-example. **Run it after
-changes to the rebuild code**, which is `watch()` and all that is kept between compiles. Other changes don't need it, so
-`all.sh` leaves it out.
+`compare rebuild --edit everywhere` changes digits, removes lines and adds rules, names, `@use` statements
+and files across the projects. It also tests stylesheets that load Bulma and USWDS with `@import`.
+The test applies and undoes 11,662 edits. After each step it compares CSS, warnings and source maps with
+a full compile. With `--importer yes`, it compares importer calls too.
 
-**What still takes a whole compile:**
+With or without the importer, incremental rebuilds account for 85% of the 23,324 results.
+The rest include 3,066 edits that cause errors and about 350 restarts to free memory.
+Font Awesome, Grafana and Reveal.js have few eligible files, so each gets only 48 to 135 rebuilds.
 
-- **An edit that makes an error.** A rebuild runs until it finds the error, and then a compile without
-  records words it. The edit that repairs it is a normal rebuild.
-- **What many edits left behind.** Old values and old output stay in memory. If they take twice as much as after the
-  first compile, it starts from nothing. On Bootstrap that is one of 12 edits of all kinds, on USWDS one of 90.
-  Over 5,000 edits a rebuild does not get slower. The whole process grows to 3.5 times what the first compile
-  keeps on Bootstrap (20 MiB) and 2.3 times on USWDS (64 MiB), and up to 33 MiB on Bootstrap if only values change.
-- **A message that needs more places than were kept**, once. From then on they are kept.
-- **A function with the name of a built-in one** that an edit brings in sight, replaces or takes away.
-- **An error that a compile without records does not give.** That would be a bug of the rebuild. No check met it.
+Run `gates/chained-edits.sh` after changing `watch()` or any state it retains between builds.
+This separate test catches errors that require several edits in sequence. It generates small stylesheets that
+load each other, then makes up to 31 random edits. It varies how the entry and imported files load and whether
+dependency and `@import` warnings appear. After each edit it compares CSS, errors, warnings, source maps,
+loaded files and importer calls with a full compile. It reduces failures to small examples.
+`all.sh` skips this test.
 
-With these in the program every edit takes a whole compile, since something would have to be known that nobody records:
+### When the engine recompiles from scratch
 
-- a function or mixin in a block, which keeps the variables around it alive
-- a variable that a module gets only after it ran, as a name can then mean something else to all who use it
-- a warning about combinators in an `@extend`, which depends on all rules at the end
+- If a rebuild hits an error, a full compile generates the diagnostic. Fixing the error normally takes an incremental
+  rebuild. An error that disappears on a full compile would indicate a rebuild bug. The tests haven't found one.
+- When retained values and output grow to twice their initial size, the engine starts over.
+  With mixed edits this happens once every 12 edits in Bootstrap and once every 90 in USWDS.
+  Rebuild times stayed stable over 5,000 edits. Process memory reached 3.5 times the initial retained size
+  for Bootstrap, or 20 MiB, and 2.3 times for USWDS, or 64 MiB. With only value changes, Bootstrap reached 33 MiB.
+- If a diagnostic needs more source locations than the engine recorded, it recompiles once and keeps those locations.
+- A full compile also runs when an edit adds, replaces or removes a visible function with a built-in name.
 
-After an edit, a file that starts with a byte order mark is always parsed as a whole. A statement always runs again
-that calls `meta.load-css()`, or has `@import` in a block of a file that uses modules. If an `@import` brings other
-names than before in sight, or the same ones from another file, all statements after it run again.
+The engine recompiles on every edit when a stylesheet uses any of these constructs.
+
+- A function or mixin inside a block that retains the surrounding variables
+- A variable added to a module after evaluation, which can change name resolution for its callers
+- A combinator warning in `@extend` that depends on the final set of rules
+
+The engine always reparses an edited file in full if it starts with a byte order mark.
+It reruns statements that call `meta.load-css()` or contain a nested `@import` in a file that uses modules.
+If an `@import` exposes different names or the same names from a different file, all subsequent statements rerun.
 
 ## What it leaves out
 
-Nothing is skipped silently. The engine refuses these with an "unsupported" error, so that it does
-not guess. No case of sass-spec and none of the fifteen projects needs one:
+The engine returns an `Unsupported` error for the following inputs. None occur in sass-spec or the 15 projects.
 
-- **Too much for the stack**: blocks or parentheses nested over 800 deep, and calls nested over
-  400 deep. Dart Sass as an npm package overflows its own stack at about 300 calls.
-- **An `@extend` that Dart Sass fails at**, by a crash or by never finishing, or that needs over
-  100,000 steps. (Bulma needs 584.)
-- **An empty `url()` in a compressed `@import`**: Dart Sass crashes.
-- **What depends on the names that Dart Sass looked up before**:
-  - `@import` in a block, of a file that forwards a variable, mixin or function that the block also has, or
-    next to `!global` or a mixin in the block
-  - a mixin or function of a block that runs again, if something refers to it
-  - a hidden rule after an at-rule next to a file imported like that
-- **A media query of a module inside of nested properties** (`font: { … }`). Dart Sass reports an error.
-- **URLs** with a user, a port that the scheme implies or brackets in the host, and `@import "./b:c"`.
-- **Hosts**: a default value in a function's signature that uses a variable.
+- Blocks or parentheses nested more than 800 levels deep, or calls nested more than 400 levels deep.
+  The Dart Sass npm package overflows its stack at about 300 calls.
+- An `@extend` that crashes or hangs Dart Sass, or requires more than 100,000 steps. Bulma needs 584.
+- An empty `url()` in a compressed `@import`, which crashes Dart Sass.
+- Cases where Dart Sass depends on earlier name lookups.
+  - A nested `@import` that forwards a variable, mixin or function already in the block, or sits alongside `!global` or a mixin
+  - A reference to a mixin or function defined in a block that runs again
+  - A hidden rule after an at-rule next to a file imported this way
+- A module's media query inside nested properties such as `font: { … }`. Dart Sass reports an error.
+- URLs with a username, an explicit default port or brackets in the host, and `@import "./b:c"`.
+- A host function signature that uses a variable in a default argument.
 
 ## Known differences from Dart Sass
 
-**Importers are asked about an `@import` in a block when its file is read**, and Dart Sass asks when the block runs. So the order
-of questions can differ, and so can their number: a block that runs twice asks once, and one that never runs asks too.
-An importer can only change the CSS that way if it answers something else each time.
-All other loads ask in the order of Dart Sass and as often, with one exception: if the entry has no URL, and an importer
-looks at the containing URL, Dart Sass can ask once more for what another file loaded too.
+For an `@import` inside a block, the engine calls the importer when it reads the file.
+Dart Sass calls it when the block runs. The engine calls once even if the block runs twice or never runs.
+This can change call order and affects CSS only if the importer returns different results across calls.
 
-Only odd input shows these:
+Other loads follow Dart Sass's call order and frequency with one exception. If the entry has no URL
+and the importer reads the containing URL, Dart Sass can make an extra call for a file loaded elsewhere.
 
-- The last digits of colors far outside of what a screen can show, of `math.sin()` and similar functions, and
-  of `math.log()`.
-- An escape in the name of an unknown at-rule is resolved, an escaped space before the end of a line of a
-  custom property or before `{` loses a space, and the recommendation in a warning keeps escapes.
-- After a selector that ends its line, `a { .x\n, q {…} }` breaks the line of the CSS too.
-- In the indented syntax, a selector such as `#{".v"}/*c*/` leads to the `#` in the source map.
-- `if($condition, $rest...)` evaluates all arguments, which shows if one of them warns or fails.
-- Line numbers in messages, if a file mixes `\n` with a lone `\r`.
-- On a stylesheet that is broken in two ways, or in an unusual one, the error can be another one, or be marked
-  in another place. That goes for errors about `@extend` across `@media` and for warnings about combinators too.
+Other differences depend on the input.
 
-## Special routes
+- The last digits can differ for colors far outside the display gamut and for functions such as `math.sin()` and `math.log()`.
+- The engine resolves escapes in unknown at-rule names. An escaped space at the end of a custom property line
+  or before `{` loses a space. Suggested fixes in warnings preserve escapes.
+- A line break after a selector in `a { .x\n, q {…} }` also appears in the CSS.
+- In indented syntax, the source map for `#{".v"}/*c*/` points to the `#`.
+- `if($condition, $rest...)` evaluates every argument, so an unused argument can warn or fail.
+- Diagnostic line numbers can differ for files that mix `\n` and lone `\r` characters.
+- Unusual or multiple errors can produce different messages or source locations. This also applies to
+  `@extend` across `@media` and to combinator warnings.
 
-Code that only exists for speed, as measured on 2026-12-24. Each row says
-what happens without it on the project that needs it most. "Tokens" are roughly what the route takes.
+## Performance optimizations
 
-**Needed by themselves**: without one, some project needs at least 2% more instructions.
+These measurements date to 2026-12-24. Each row shows the project most affected by removing one optimization.
+Percentages measure the increase in instruction count unless the row specifies time. Token counts estimate code size.
 
-| Route | Without it | Tokens |
+Removing any one of these optimizations adds at least 2% to the instruction count for some project.
+
+| Optimization | Cost of removal | Tokens |
 |---|---|---:|
-| Place the arguments of built-in functions without lists | +214% Bootstrap | 240 |
-| Remember results of functions | +188% Bulma | 750 |
-| Follow the places of rules only, unless a map needs more | +187% Bulma, map | 10 |
-| One id for equal colors | +123% Bulma | 40 |
-| A table of the keys of large maps | +67% Font Awesome | 260 |
-| Skip rules without the target of any `@extend` | +49% Grafana | 160 |
-| Compare what selectors contain before the selectors | +43% Quasar | 130 |
-| Remember who has a name used with `as *` | +22% USWDS | 65 |
+| Pass built-in arguments without allocating lists | +214% Bootstrap | 240 |
+| Cache function results | +188% Bulma | 750 |
+| Track only rule locations unless source maps require more detail | +187% Bulma, map | 10 |
+| Share one ID across equal colors | +123% Bulma | 40 |
+| Index keys in large maps | +67% Font Awesome | 260 |
+| Skip rules that no `@extend` targets | +49% Grafana | 160 |
+| Check selector contents before comparing full selectors | +43% Quasar | 130 |
+| Cache the module that supplies each name imported with `as *` | +22% USWDS | 65 |
 | Run numeric `@while` loops directly | +21% Bootstrap | 2,400 |
-| The 47 hints about inlining | +19% Bulma | 330 |
-| Hash ids with one multiplication | +17% USWDS | 130 |
-| Round numbers without writing all their digits first | +17% Just the Docs | 80 |
-| See from its letters that a text is no color | +16% Mastodon | 60 |
-| Print plain text without looking for escapes | +12% Bulma | 20 |
-| A table of texts of our own | +10% Font Awesome | 350 |
+| Apply 47 inlining hints | +19% Bulma | 330 |
+| Hash IDs with a single multiplication | +17% USWDS | 130 |
+| Round numbers before formatting all the digits | +17% Just the Docs | 80 |
+| Reject non-color strings by character | +16% Mastodon | 60 |
+| Skip escape checks for plain text | +12% Bulma | 20 |
+| Use a custom string table | +10% Font Awesome | 350 |
 | Evaluate variables and literals in place | +9% Bulma | 90 |
-| One table for what each character can be | +8% Reveal.js | 180 |
-| Look for a character 8 bytes at a time | +7% Video.js, map | 160 |
-| Remember parsed media queries | +7% Just the Docs | 40 |
+| Classify characters with a single lookup table | +8% Reveal.js | 180 |
+| Search for a character 8 bytes at a time | +7% Video.js, map | 160 |
+| Cache parsed media queries | +7% Just the Docs | 40 |
 | Call `map-get`, `map-has-key` and `type-of` directly | +6% Vuetify | 240 |
-| Read a selector that is one class without the parser | +6% Font Awesome | 120 |
-| Print values without making them first | +5% Just the Docs | 830 |
-| Copy short text without a call (`unsafe`) | +5% Just the Docs | 400 |
-| Copy the names of a forwarded module at once | +4% USWDS | 120 |
-| Stop reading a value at the character after it | +4% Font Awesome | 20 |
-| Remember parsed selectors | +3% Mastodon | 30 |
-| Remember which plain name is a text | +3% Just the Docs | 60 |
-| Use lists of the parser again | +2.5% Grafana, map | 35 |
-| Remember where a variable with a namespace is | +2.4% Font Awesome | 20 |
-| Make room in lists before they grow | +2.3% GOV.UK | 200 |
+| Bypass the parser for single-class selectors | +6% Font Awesome | 120 |
+| Print values without constructing intermediate objects | +5% Just the Docs | 830 |
+| Inline short string copies with `unsafe` | +5% Just the Docs | 400 |
+| Copy forwarded module names in bulk | +4% USWDS | 120 |
+| Stop scanning at the end of a value | +4% Font Awesome | 20 |
+| Cache parsed selectors | +3% Mastodon | 30 |
+| Cache which identifiers represent strings | +3% Just the Docs | 60 |
+| Reuse parser lists | +2.5% Grafana, map | 35 |
+| Cache namespaced variable lookups | +2.4% Font Awesome | 20 |
+| Reserve list capacity in advance | +2.3% GOV.UK | 200 |
 
-**Needed together**, for the target of 3% in total: without one, a project needs less than 2% more.
+The next group contributes to the overall 3% target. Each change has a smaller individual effect.
 
-| Route | Without it | Tokens |
+| Optimization | Cost of removal | Tokens |
 |---|---|---:|
-| Remember where a function with a namespace is | +2.0% Bulma | 35 |
-| Remember the last key looked up at a place | +1.9% AdminLTE | 80 |
-| Quote plain text without looking for escapes | +1.8% Bootstrap | 60 |
+| Cache namespaced function lookups | +2.0% Bulma | 35 |
+| Cache the last key at each lookup site | +1.9% AdminLTE | 80 |
+| Skip escape checks when quoting plain text | +1.8% Bootstrap | 60 |
 | Check text 8 bytes at a time | +1.8% Bulma | 110 |
-| Look for import-only files only if there are any | +1.8% Video.js | 40 |
-| Skip spaces 8 at a time | +1.7% Mastodon | 65 |
-| Print functions of CSS without making a value | +1.6% Mastodon | 170 |
+| Skip import-only file searches when no such files exist | +1.8% Video.js | 40 |
+| Skip 8 spaces at a time | +1.7% Mastodon | 65 |
+| Print CSS functions without constructing a value | +1.6% Mastodon | 170 |
 | Hash text 8 bytes at a time | +1.5% GOV.UK | 250 |
-| Compare text without a call | +1.3% Mastodon | 170 |
-| Use literal text as it is | +1.3% Mastodon | 15 |
-| Store a sum in a loop straight into the variable | +1.1% Bootstrap | 25 |
-| Find lines 8 bytes at a time, and try the next ones first in a source map | 9% more time for Mastodon, map | 270 |
-| Remember where a rule was written | +1.0% Quasar | 30 |
-| Keep a line of the file before in source maps | +0.8% Just the Docs, map | 40 |
-| Know which files are ASCII | +0.8% Just the Docs, map | 15 |
-| Print numbers of one digit directly | +0.7% Tabler | 40 |
-| Skip the table when few entries are merged | +0.5% Bulma | 10 |
-| Run `abs()` of a variable directly | +0.5% AdminLTE | 100 |
+| Inline string comparisons | +1.3% Mastodon | 170 |
+| Use literal text directly | +1.3% Mastodon | 15 |
+| Write loop sums directly to the variable | +1.1% Bootstrap | 25 |
+| Scan 8 bytes at a time for line breaks and check nearby lines first in source maps | 9% more time for Mastodon, map | 270 |
+| Cache rule locations | +1.0% Quasar | 30 |
+| Cache a line from the previous file in source maps | +0.8% Just the Docs, map | 40 |
+| Track which files contain only ASCII | +0.8% Just the Docs, map | 15 |
+| Print single-digit numbers directly | +0.7% Tabler | 40 |
+| Skip the lookup table for small merges | +0.5% Bulma | 10 |
+| Evaluate `abs()` directly on variables | +0.5% AdminLTE | 100 |
 
 ## Memory safety
 
-Four `unsafe` blocks are left. Miri runs all of them in every test, under both of its models.
+The engine uses four `unsafe` blocks. The test suite runs under both Miri aliasing models.
 
-| Block | Why |
+| Block | Purpose |
 |---|---|
-| `Bump::str` in `values/base.rs` | Text in the arena, which is how nothing is freed one by one |
-| `in_arena` in `values/value.rs` | The same for lists and maps |
-| `grown` in `values/value.rs` | Adds to a list in place. Without it, adding 10,000 items in a loop takes 800 MB |
-| `put` in `values/base.rs` | Copies short text. Without it, Just the Docs needs 5% more instructions |
+| `Bump::str` in `values/base.rs` | Allocate strings in the arena so they can be freed together |
+| `in_arena` in `values/value.rs` | Allocate lists and maps in the same arena |
+| `grown` in `values/value.rs` | Append in place. Without it, appending 10,000 items in a loop uses 800 MB. |
+| `put` in `values/base.rs` | Copy short strings. Without it, Just the Docs takes 5% more instructions. |
 
-`gates/crash.sh` damages stylesheets of sass-spec and of the projects and looks for crashes and hangs.
-The last seeds, 113 to 115, tried 8.5 million of them without a finding, after all crashes that others
-had found were fixed. One stylesheet, which seed 7 finds, never ends: its mixin includes itself inside of a rule with
-two selectors, and Dart Sass runs out of memory on it.
+`gates/crash.sh` mutates stylesheets from sass-spec and the projects to check for crashes and hangs.
+After fixes for earlier crashes, seeds 113 through 115 produced no new failures in 8.5 million attempts.
+Seed 7 still produces a stylesheet that never finishes. A mixin includes itself inside a rule with two selectors.
+Dart Sass runs out of memory on that input.
 
 ## Checks
 
-Every check compares with Dart Sass 1.109.0.
+The tests compare the engine with Dart Sass 1.109.0.
 
-- **sass-spec**: 11,923 cases with the expected CSS and 2,574 with the expected error, and their warnings.
-- **The fifteen projects**: CSS, messages and source maps, printed normally and compressed, and loaded in
-  ten ways, such as with `@use`, with `@import` in a rule and with `meta.load-css()`. With two stylesheets that import Bulma
-  and USWDS it is 297 in all.
-- **`cases/`**: 1,130 stylesheets of our own with the answers of Dart Sass, for what sass-spec does not cover, such as
-  colors and silent or fatal deprecations.
-- **The 500 most used stylesheets of npm packages**, once: the same CSS for all of them. They come from 75
-  packages. 271 give no CSS by themselves, as they only define variables and mixins.
+- **sass-spec** covers 11,923 cases with expected CSS and 2,574 with expected errors. Both groups check warnings.
+- **Project tests** compare CSS, messages and source maps for 15 projects in expanded and compressed modes.
+  They load stylesheets ten ways, including `@use`, `@import` inside a rule and `meta.load-css()`.
+  Two extra stylesheets import Bulma and USWDS, bringing the total to 297 comparisons.
+- **Local tests** in `cases/` cover 1,068 cases outside sass-spec, including colors and silent or fatal deprecations.
+- **A separate npm comparison** found identical CSS for 500 widely used stylesheets from 75 packages.
+  Of those, 271 emit no CSS on their own because they only define variables and mixins.
 
 ## Run it again
 
-`gates/all.sh` runs on macOS and Linux, all other scripts need macOS: they use its `lockf` and its counts of
-instructions and memory.
-[rust-toolchain.toml](../rust-toolchain.toml) says which Rust everything here takes, and `rustup` fetches it.
-Builds and timings wait for the lock `/tmp/grass-heavy.lock`, so that no two of them run at once. Do
-not run the checks while something is being timed.
+Run `gates/all.sh` on macOS or Linux. The benchmarking scripts use macOS tools for locking and measuring
+instructions and memory. `rustup` downloads the toolchain pinned in [rust-toolchain.toml](../rust-toolchain.toml).
+Builds and benchmarks share the lock `/tmp/grass-heavy.lock`. Run other checks separately from benchmarks.
 
 ```sh
 cd engine
@@ -316,10 +313,13 @@ target/release/compare rebuild --root target/expected             # the edits of
 target/release/compare rebuild --root target/expected --edit everywhere --mode map --importer yes
 ```
 
-The second is [described above](#compiling-again-after-an-edit) (1 min). `--a pause` waits half a second before each
-compile, and `--a long --rounds 5000` makes many edits in one go and prints what they take and keep.
+The second command runs the [rebuild comparison](#compiling-again-after-an-edit) in about a minute.
+Add `--a pause` to wait half a second before each compile. Use `--a long --rounds 5000` to measure
+time and retained memory over a sequence of edits.
 
-`gates/expected.mjs` asks Dart Sass about the projects in `gates/projects.txt`; `all.sh` runs it the first
-time. `gates/entries` has entry files for two of them, and those that load Bulma and USWDS with `@import`. `gates/spec.sh` runs sass-spec alone, and
-`gates/spec-passing.txt` names the cases that must pass. `gates/answer.mjs cases/NAME.hrx` fills in what
-Dart Sass answers to new cases. `examples/compile.rs` is the smallest program that uses the engine.
+On the first run, `all.sh` calls `gates/expected.mjs` to record Dart Sass results for `gates/projects.txt`.
+The `gates/entries` directory contains entry points for two projects and the `@import` variants of Bulma and USWDS.
+
+Run `gates/spec.sh` for sass-spec alone. The required cases are in `gates/spec-passing.txt`.
+Use `gates/answer.mjs cases/NAME.hrx` to record Dart Sass results for new cases.
+See [examples/compile.rs](examples/compile.rs) for a minimal compiler example.

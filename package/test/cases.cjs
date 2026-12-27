@@ -1,5 +1,4 @@
-// What the comparison with Dart Sass does: a name and a function that gets the
-// package. All of them run in a directory with the files below.
+// Each named case takes a Sass package and runs in a directory containing the fixtures below.
 const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');

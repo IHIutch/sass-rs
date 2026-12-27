@@ -1,4 +1,4 @@
-// How long compiles take where this runs, in milliseconds.
+// Measure compilation time in milliseconds.
 import {memory} from './cases.mjs';
 
 const median = all => all.toSorted((a, b) => a - b)[all.length >> 1];

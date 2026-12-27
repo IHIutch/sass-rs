@@ -1,6 +1,4 @@
-// The small project that the build tools compile: Bootstrap from node_modules
-// with the old `@import`, own files with `@use`, and edits like those of
-// someone who works on it.
+// Build a Vite fixture that loads Bootstrap with @import and local files with @use.
 import fs from 'node:fs';
 import path from 'node:path';
 

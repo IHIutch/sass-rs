@@ -1,7 +1,6 @@
-// Installs the packed package as npm does, and runs its checks with what it installed:
+// Run ../../parity/setup.sh first. Install the tarball with npm and test the installed package.
+// Use --wasm to remove native addons before testing. Checks continue after failures.
 //   node test/installed.mjs PACKAGE.tgz [--wasm] [CHECK...]
-// It needs what ../../parity/setup.sh fetches, and works on all systems. `--wasm` takes
-// the addons out first. A check that fails doesn't stop the others.
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

@@ -1,4 +1,4 @@
-//! What the engine must refuse, and small checks of what it does itself.
+//! Test individual compiler behaviors and unsupported inputs.
 //! Whole projects and sass-spec are compared by the scripts in `gates/`.
 
 use sass_rs::host::{Color, ColorSpace, Context, Importer, Loaded, Number, Separator, Syntax, Value};
@@ -54,8 +54,8 @@ fn says_in_full(source: &str, messages: Messages) -> Vec<String> {
     messages.iter().map(|m| m.text(&options.style)).collect()
 }
 
-/// Every stylesheet in `cases/`, whose answers gates/answer.mjs got from Dart
-/// Sass 1.109.0. It gives the same for files with the line ends of Windows.
+/// Check each fixture with Unix and Windows line endings against the results
+/// recorded by gates/answer.mjs with Dart Sass 1.109.0.
 #[test]
 fn answers_as_dart_sass() {
     let mut wrong = String::new();
@@ -65,7 +65,7 @@ fn answers_as_dart_sass() {
         let text = std::fs::read_to_string(archive.unwrap().path()).unwrap();
         let files: Vec<(&str, &str)> =
             text.split("<===> ").skip(1).map(|file| file.split_once('\n').unwrap()).collect();
-        // The files of a case are in a folder of its own, and stand together.
+        // Each case occupies one contiguous directory in the archive.
         let cases = files.chunk_by(|a, b| a.0.split('/').next() == b.0.split('/').next());
         for (case, windows) in cases.flat_map(|case| [(case, false), (case, true)]) {
             let folder = case[0].0.split('/').next().unwrap();

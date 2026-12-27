@@ -1,9 +1,6 @@
-// How long the command takes for Bootstrap: to compile it to a file, and with
-// `--watch` from writing an edited file until the CSS is written. After setup.sh.
-//
+// Time Bootstrap compilation to a file and the delay between an edit and CSS output in watch mode.
+// Run setup.sh first. The default programs are sass and sass-embedded.
 // usage: node times.mjs [PROGRAM...]
-//
-// Without programs it takes `sass` and `sass-embedded` of setup.sh.
 import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

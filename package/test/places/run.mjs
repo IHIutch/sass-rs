@@ -1,8 +1,7 @@
-// Installs `sass` and this package in one small project each, and compares what they
-// give in Node.js, in browsers and in a Cloudflare Worker on this computer:
+// Compare separate installs of sass and sass-rs in Node.js, browsers and a local Cloudflare Worker.
+// Install Vite, Wrangler and Playwright in TOOLS. Choose node, workers, chromium, firefox or webkit.
+// Use --times to benchmark one environment at a time.
 //   node test/places/run.mjs TOOLS CORPUS PACKAGE.tgz [--times] [PLACE...]
-// TOOLS is a directory where npm installed vite, wrangler and playwright. A place is
-// node, workers, chromium, firefox or webkit. With `--times`, one after the other.
 import {execFile, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';

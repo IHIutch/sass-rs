@@ -1,5 +1,4 @@
-// Which feature a test of the JavaScript API is about: by its file, and in
-// files about several features also by its name.
+// Group JavaScript API tests by file. Use the test name to distinguish features within a file.
 const promises = /async|promise/i;
 
 const byFile = [

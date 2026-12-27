@@ -1,10 +1,7 @@
-// Publishes the packed package to a registry on this computer, as 0.1.0 and with the number
-// of Dart Sass, and installs it from there into empty projects with Vite, as people do. Then it
-// updates one to a second version, and takes that back:
+// Test Vite installs, upgrades and rollbacks against a local registry. Publish the tarball
+// under both 0.1.0 and the Dart Sass version. The test configures npm to use only this registry.
+// In a separate TOOLS directory, run npm install verdaccio@7.2.0 pnpm@12 yarn@1 @yarnpkg/cli-dist@4.
 //   node test/registry.mjs TOOLS PACKAGE.tgz
-// TOOLS is a directory outside of the repository after `npm install verdaccio@7.2.0 pnpm@12 yarn@1
-// @yarnpkg/cli-dist@4` in it. Nothing leaves the computer: npm gets settings of its own here,
-// which only know this registry.
 import {execFile, spawn} from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -60,7 +57,7 @@ const server = spawn(process.execPath, [bin('verdaccio/bin/verdaccio'), '--confi
 process.on('exit', () => server.kill());
 while (!(await fetch(url).then(answer => answer.ok, () => false))) await new Promise(resolve => setTimeout(resolve, 100));
 
-// Someone who may publish there.
+// Create a local registry user with permission to publish.
 const answer = await fetch(`${url}-/user/org.couchdb.user:test`, {
   method: 'PUT',
   headers: {'content-type': 'application/json'},
@@ -81,7 +78,7 @@ async function numbered(version) {
 }
 const own = JSON.parse(await run(root, 'tar', '-xzOf', packed, 'package/package.json')).version;
 await run(root, 'npm', 'publish', packed);
-// npm must get back what it was given.
+// Verify that npm downloads the original tarball.
 const same = Buffer.from(await (await fetch(`${url}sass-rs/-/sass-rs-${own}.tgz`)).arrayBuffer()).equals(fs.readFileSync(packed));
 console.log(`${same ? 'ok   ' : 'WRONG'} the registry gives the packed file byte for byte`);
 if (!same) process.exitCode = 1;
@@ -100,7 +97,7 @@ const managers = {
   'yarn 1': [process.execPath, bin('yarn/bin/yarn.js'), 'install', '--no-lockfile', '--cache-folder', '.yarn-cache'],
   'yarn 4': [process.execPath, bin('@yarnpkg/cli-dist/bin/yarn.js'), 'install', '--no-immutable'],
 };
-// Yarn 4 refuses what is younger than a day.
+// Yarn 4 rejects releases less than a day old.
 const yarnrc = 'nodeLinker: node-modules\nnpmPreapprovedPackages: [sass-rs]\n';
 let count = 0;
 async function built(folder) {
@@ -127,7 +124,7 @@ const override = {overrides: {vite: {sass: '$sass'}}};
 const reference = project('sass', 'npm', dartSass);
 const ours = `npm:sass-rs@${own.startsWith('0.') ? `^${own}` : own}`;
 
-// A second version reaches those who have the first, and a bad one can be taken back.
+// Test an upgrade and a rollback.
 if (own.startsWith('0.')) {
   const say = (isRight, text) => {
     if (!isRight) process.exitCode = 1;
@@ -154,7 +151,7 @@ if (own.startsWith('0.')) {
   say(has() === own, `after npm unpublish of ${next}, npm installs ${own}`);
 }
 
-// After this one npm takes no version with a lower number any more, except with a tag.
+// After this release, npm requires an explicit tag to publish a lower version.
 if (own !== dartSass) await run(root, 'npm', 'publish', await numbered(dartSass));
 const first = await reference;
 if (!first.css) throw new Error(first.refused);

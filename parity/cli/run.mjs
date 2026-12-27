@@ -1,10 +1,7 @@
-// Runs a program like `sass` in a prepared folder, and compares its exit code,
-// what it prints and the files it writes with what Dart Sass does.
-//
+// Compare exit codes, console output and generated files against Dart Sass.
+// Use --save to record expected results. The checked-in paths come from macOS.
+// On Windows, regenerate the expectations with Dart Sass to match local paths.
 // usage: node run.mjs [--save] [--expected FILE] [--only TEXT] [--csv FILE] PROGRAM [ARGUMENT...]
-//
-// --save stores the results as the expected ones. Those in expected.json are from
-// macOS. On Windows many paths look different, so there `sass` has to make others.
 import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

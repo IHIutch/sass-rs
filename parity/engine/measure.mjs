@@ -1,9 +1,6 @@
-// Measures packages with the API of `sass` with Bootstrap 5.3.9: times and memory
-// of what build tools do. Run it alone:
+// Benchmark compile times and memory use with Bootstrap 5.3.9. Run each test in its own process,
+// one at a time. The defaults are sass-rs, sass-embedded and sass. For Vite, use ../tools/use.mjs --times.
 //   lockf -k /tmp/grass-heavy.lock node measure.mjs [--memory] [PACKAGE_DIR...]
-// Without folders it takes this package, `sass-embedded` and `sass`. Each part
-// runs in a process of its own, one after the other. `../tools/use.mjs --times`
-// has the time that Vite takes.
 import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';

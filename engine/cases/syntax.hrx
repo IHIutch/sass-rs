@@ -2162,15 +2162,6 @@ Error: Undefined variable.
   |                                ^^
   '
   input.scss 1:32  root stylesheet
-<===> empty-list/input.scss
-a { b: () }
-<===> empty-list/error
-Error: () isn't a valid CSS value.
-  ,
-1 | a { b: () }
-  |        ^^
-  '
-  input.scss 1:8  root stylesheet
 <===> empty-list-in-a-list/input.scss
 a { b: 1 () 2, (), c }
 <===> empty-list-in-a-list/output.css

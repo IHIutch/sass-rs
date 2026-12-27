@@ -1,5 +1,4 @@
-// The package as it is in browsers, but in Node.js: the tests take this file for a
-// package. Messages go where Node.js has them.
+// Expose the browser compiler as a Node.js package and send diagnostics to stderr.
 const fs = require('node:fs');
 const path = require('node:path');
 

@@ -1,14 +1,12 @@
-// Writes THIRD-PARTY-LICENSES.md, which npm packs too: every part of the package that is not
-// ours, with its license.
-//   node licenses.mjs           writes it, after a change of Cargo.lock, Rust or Dart Sass
-//   node licenses.mjs --check   only says whether it is still right
+// Refresh the notices in THIRD-PARTY-NOTICES.md after changing Cargo.lock, Rust or Dart Sass.
+// Run node licenses.mjs --check to verify them without writing.
 // Needs the pinned Rust with its documentation (`rustup component add rust-docs`).
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const here = import.meta.dirname;
-const file = path.join(here, 'THIRD-PARTY-LICENSES.md');
+const file = path.join(here, '../THIRD-PARTY-NOTICES.md');
 const run = (program, ...args) => execFileSync(program, args, {cwd: path.join(here, 'native'), encoding: 'utf8', maxBuffer: 2 ** 28});
 const read = (...names) => fs.readFileSync(path.join(...names), 'utf8');
 const rust = run('rustc', '-V').split(' ')[1];
@@ -47,26 +45,28 @@ const wasm = new Map(crates('wasm32-unknown-unknown').map(all => [all[0], all]))
 const native = new Map(targets.flatMap(crates).map(all => [all[0], all]));
 
 const packages = JSON.parse(run('cargo', 'metadata', '--locked', '--format-version', '1')).packages;
-function folder(name, version) {
-  return path.dirname(packages.find(all => all.name === name && all.version === version).manifest_path);
-}
-
 const problems = [];
-function part(name, version, license, texts, where) {
+const details = [];
+
+function part(name, version, license, texts, url) {
   const {owners, others} = split(texts);
-  if (texts.length === 0) problems.push(`${name} has no license text`);
-  const says = [`**${name}** ${version} (${license})${where ? `, ${where}` : ''}`, ...owners.map(line => `  - ${line.replace(/([<>])/g, '\\$1')}`)];
-  for (const text of others) says.push('', text.replace(/^/gm, '      ').replace(/ +$/gm, ''), '');
-  return `- ${says.join('\n')}`;
+  if (!texts.length) problems.push(`${name} has no license text`);
+  const label = version ? `${name} ${version}` : name;
+  for (const text of others) {
+    details.push(['<details>', `<summary>${label} notices</summary>`, '', '```text', text, '```', '', '</details>'].join('\n'));
+  }
+  const terms = /\bMIT\b/.test(license) ? 'MIT' : license;
+  const credits = owners.map(line => line.replace(/([<>])/g, '\\$1')).join(', ');
+  return `- [${label}](${url}) (${terms})${credits ? ' ' + credits : ''}`;
 }
 
 function crate([name, version, license]) {
-  const root = folder(name, version);
+  const pkg = packages.find(pkg => pkg.name === name && pkg.version === version);
+  const root = path.dirname(pkg.manifest_path);
   const texts = withoutText[name] ? [withoutText[name]] : fs.readdirSync(root).filter(chosen).map(file => read(root, file));
   if (name === 'libmimalloc-sys') texts.push(read(root, 'c_src/mimalloc/v2/LICENSE'), read(root, 'c_src/mimalloc/v3/LICENSE'));
   if (!/\b(MIT|ISC)\b/.test(license)) problems.push(`${name} has the license ${license}`);
-  const where = !wasm.has(name) ? 'only in the addons' : !native.has(name) ? 'only in the WebAssembly' : '';
-  return part(name, version, license, texts, where);
+  return part(name, version, license, texts, pkg.repository ?? `https://docs.rs/${name}/${version}/`);
 }
 
 // What Rust's standard library contains for our systems. `addr2line` is missing in its list.
@@ -79,48 +79,49 @@ function inStandardLibrary(name) {
   if (!text) return problems.push(`Rust has no ${name}`);
   const license = unescape(/License:<\/b>([^<]*)/.exec(text)[1].trim());
   const texts = [...text.matchAll(/<summary><code>([^<]*)<\/code><\/summary>\s*<pre>([^]*?)<\/pre>/g)].filter(([, file]) => chosen(file)).map(all => unescape(all[2]));
-  return part(name, '', license, texts, '').replace('**  (', '** (');
+  // libm offers MIT for the whole library. Keep the upstream attributions after the alternative terms.
+  if (name === 'libm') {
+    const start = texts[0].indexOf('This Rust library contains the following copyrights:');
+    if (start < 0 || !texts[0].trimStart().startsWith('rust-lang/libm as a whole is available for use under the MIT license:')) {
+      problems.push('Review the updated libm notices.');
+    } else {
+      texts[0] = texts[0].slice(start);
+    }
+  }
+  return part(name, '', license, texts, `https://docs.rs/${name}/`);
 }
 
 const dartSass = /^Copyright.*/m.exec(read(here, 'types/LICENSE'))[0];
 const embedded = /^Copyright.*/m.exec(read(here, 'lib/value/LICENSE'))[0];
 if (!isMit(read(here, 'types/LICENSE')) || !isMit(read(here, 'lib/value/LICENSE'))) problems.push('Dart Sass has another license');
-const text = `<!-- Written by licenses.mjs. -->
-# Parts by others
+if (!isMit(read(here, '../LICENSE.md').replace(/^# /, ''))) problems.push('Review the project MIT license.');
+const libraries = [...new Map([...native, ...wasm]).values()].sort(([a], [b]) => a.localeCompare(b, 'en'));
+const standard = inRust.map(inStandardLibrary);
+const unicode = read(documents, 'licenses/Unicode-3.0.txt').replace('<year> <owner>', '1991-2024 Unicode, Inc.');
+const text = `# Third-party notices
 
-This package contains the following parts that are not ours. All but those with a text of their own here
-have the MIT license, which stands [at the end](#the-mit-license). Where a part offers a choice of licenses, we chose that one.
-What npm installs next to this package, such as \`immutable\`, brings its own license.
+The [MIT license](LICENSE.md) applies to components marked MIT.
 
-## From Dart Sass
+## Sass
 
-- **Dart Sass** (MIT): the files in \`types\`, the help text of the command, and the words of errors and warnings
-  - ${dartSass}
-- **sass-embedded** (MIT): the files in \`lib/value\`
-  - ${embedded}
+- [Dart Sass](https://github.com/sass/dart-sass) (MIT) ${dartSass}
+- [sass-embedded](https://github.com/sass/embedded-host-node) (MIT) ${embedded}
 
-## Rust libraries in the addons and in the WebAssembly
+## Rust dependencies
 
-${[...new Map([...native, ...wasm]).values()].sort(([a], [b]) => (a < b ? -1 : 1)).map(crate).join('\n')}
+${libraries.map(crate).join('\n')}
 
-## Rust's standard library
+The Windows addon also includes the [Microsoft C runtime](https://learn.microsoft.com/en-us/cpp/c-runtime-library/).
 
-- **Rust** ${rust} (MIT OR Apache-2.0)
-  - Copyright (c) The Rust Project Contributors
-  - The memory functions and arithmetic in \`compiler_builtins\` come partly from LLVM (Apache-2.0 WITH LLVM-exception),
-    Copyright (c) 2003-2019 University of Illinois at Urbana-Champaign. The exception allows compiled code without that text.
-- **addr2line** (Apache-2.0 OR MIT)
-  - Copyright (c) 2016-2018 The gimli Developers
-${inRust.map(inStandardLibrary).join('\n')}
-- **Tables of Unicode** (Unicode-3.0)
+## Rust standard library
 
-${read(documents, 'licenses/Unicode-3.0.txt').replace('<year> <owner>', '1991-2024 Unicode, Inc.').trim().replace(/^/gm, '      ').replace(/ +$/gm, '')}
+- [Rust ${rust}](https://github.com/rust-lang/rust) (MIT) Copyright (c) The Rust Project Contributors
+- [LLVM](https://github.com/llvm/llvm-project) ([Apache-2.0 WITH LLVM-exception](https://llvm.org/LICENSE.txt)) Copyright (c) 2003-2019 University of Illinois at Urbana-Champaign.
+- [addr2line](https://github.com/gimli-rs/addr2line) (MIT) Copyright (c) 2016-2018 The gimli Developers
+${standard.join('\n')}
+${part('Unicode tables', '', 'Unicode-3.0', [unicode], 'https://www.unicode.org/ucd/')}
 
-The addon for Windows also contains the C library of Microsoft, as every program does that brings it along.
-
-## The MIT license
-
-${mit.replace(/^/gm, '> ').replace(/ +$/gm, '')}
+${details.join('\n\n')}
 `;
 if (problems.length > 0) {
   console.error(problems.join('\n'));
@@ -128,6 +129,6 @@ if (problems.length > 0) {
 }
 if (!process.argv.includes('--check')) fs.writeFileSync(file, text);
 else if (!fs.existsSync(file) || read(file) !== text) {
-  console.error('THIRD-PARTY-LICENSES.md is not up to date: run node licenses.mjs');
+  console.error('THIRD-PARTY-NOTICES.md is out of date. Run node package/licenses.mjs from the repository root.');
   process.exit(1);
 }

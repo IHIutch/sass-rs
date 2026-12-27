@@ -1,5 +1,5 @@
-// Small programs that stop, fail or wait while threads work. Each runs in a
-// process of its own with a time limit:
+// Test shutdown, failures and waits while worker threads are active.
+// Each case runs in a separate process with a timeout.
 //   node test/life.mjs [ROUNDS] [PACKAGE]
 import {spawn} from 'node:child_process';
 import path from 'node:path';

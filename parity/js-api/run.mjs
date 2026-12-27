@@ -1,10 +1,6 @@
-// Scores a package with sass-spec's tests of the JavaScript API of Sass.
-//
+// Run the sass-spec JavaScript API suite and report pass counts by file and feature.
+// Isolate each file in a process so a load failure cannot stop the suite. Run setup.sh to prepare PARITY_WORK.
 // usage: node run.mjs PACKAGE_DIR [--file SUBSTRING] [--csv FILE] [--failures]
-//
-// Prints how many tests pass in each file and in each group of features.
-// Every file runs in a process of its own, because one that can't load would
-// end the whole run. PARITY_WORK is the folder that setup.sh made.
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
