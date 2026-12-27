@@ -32,7 +32,7 @@ $n: 0;
 @mixin mx($x) { m: $x; @media print { mm: $x; } }
 @mixin wrap { .wr { a: 1; } @media print { @content; } @content; }
 ";
-const START: &str = "@use 'sass:meta';\n@use 'sass:selector';\n@use 'lib';\n";
+const START: &str = "@use 'sass:meta';\n@use 'sass:selector';\n@use 'lib';\n@use 'lib' as *;\n";
 /// This comes after what loads modules.
 const VARIABLE: &str = "$v: 0 !default;\n";
 
@@ -53,7 +53,10 @@ const USES: [&str; 5] = [
 ];
 
 /// Those that are here twice come up more often.
-const COMMON: [&str; 20] = [
+const COMMON: [&str; 23] = [
+    "$n: [1|2];",
+    "[.p|@if true|@each $n in 3] { $n: [4|5]; .w { n: $n; } }",
+    ".w { n: $n; }",
     "[selector] { [declaration] }",
     "[selector] { [declaration] }",
     "[.e|.g|.q|.p .k] { @extend [target] !optional; }",

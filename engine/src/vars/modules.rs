@@ -232,6 +232,16 @@ pub struct Current {
     pub env: u32,
     /// Index in `nested`, or NONE.
     pub(super) nested: u32,
+    /// Whether it belongs to a callable. Dart Sass gives each call an
+    /// environment of its own, which ends with it.
+    called: bool,
+}
+
+impl Current {
+    /// The same for a content block that is called.
+    pub fn in_call(self) -> Current {
+        Current { called: true, ..self }
+    }
 }
 
 /// A module that waits while another one loads.
@@ -258,7 +268,7 @@ impl Vars {
         self.passed_on.clear();
         self.nested.clear();
         self.waiting.clear();
-        (self.now, self.current) = (0, Current { env: 0, nested: NONE });
+        (self.now, self.current) = (0, Current { env: 0, nested: NONE, called: false });
     }
 
     /// Runs the next module until `leave_module`. In all compiles that follow
@@ -278,7 +288,7 @@ impl Vars {
         self.waiting.push(Waiting {
             now: std::mem::replace(&mut self.now, module),
             config: std::mem::replace(&mut self.config, config),
-            current: std::mem::replace(&mut self.current, Current { env, nested: NONE }),
+            current: std::mem::replace(&mut self.current, Current { env, nested: NONE, called: false }),
         });
     }
 
@@ -312,7 +322,7 @@ impl Vars {
     /// environment. Returns the `current` to go back to when it ends.
     pub fn go_to(&mut self, env: u32) -> Current {
         let before = self.current;
-        self.current = Current { env, nested: NONE };
+        self.current = Current { env, nested: NONE, called: true };
         before
     }
 
@@ -446,7 +456,7 @@ impl Vars {
         let nested = self.current.nested;
         Importing {
             config: config.map(|config| std::mem::replace(&mut self.config, config)),
-            current: std::mem::replace(&mut self.current, Current { env, nested }),
+            current: std::mem::replace(&mut self.current, Current { env, nested, called: false }),
         }
     }
 
@@ -940,8 +950,8 @@ impl Vars {
         }
         // Nobody notes this list.
         self.recorder.record.vague = true;
-        let passed = (slot, self.current.env);
-        if !self.passed_on.contains(&passed) {
+        let passed = (self.slots.variable_name(slot).1, self.current.env);
+        if !self.current.called && !self.passed_on.contains(&passed) {
             self.passed_on.push(passed);
         }
         self.settable(found)
@@ -950,15 +960,24 @@ impl Vars {
     /// Whether flow control sets this global variable. If not, it makes a local
     /// one.
     pub fn is_global(&mut self, v: &Values, slot: u32) -> R<bool> {
-        let passed_on = self.passed_on.contains(&(slot, self.current.env));
+        let passed_on = self.passed_on.contains(&(self.slots.variable_name(slot).1, self.current.env));
         if self.recorder.on && self.holder(v, slot) != slot {
             // It is global only after a certain assignment.
             self.recorder.record.vague = true;
         }
-        if passed_on && self.forgets.contains(&self.slots.variable_name(slot)) {
-            return unsupported("an assignment in flow control after one to a variable of another module");
-        }
         Ok(passed_on || !self.read(slot).is_undef())
+    }
+
+    /// A block ends that had a local variable of this name.
+    pub fn forget_global(&mut self, sym: u32) {
+        if self.current.called {
+            return;
+        }
+        let passed = (sym, self.current.env);
+        self.passed_on.retain(|&other| other != passed);
+        if self.recorder.on && !self.recorder.record.forgets.contains(&passed) {
+            self.recorder.record.forgets.push(passed);
+        }
     }
 
     /// The variable that one of another module hides, or itself.

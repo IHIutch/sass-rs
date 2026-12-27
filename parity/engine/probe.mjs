@@ -1,5 +1,5 @@
 // Compares the npm package of the engine with `sass` where the recordings have nothing:
-// options about messages, errors, and the valid Sass that the engine refuses.
+// options about messages, errors, and valid Sass that the engine once refused.
 // usage: node probe.mjs [PACKAGE_DIR]
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
@@ -18,7 +18,7 @@ const files = all => ({
   load: url => ({contents: all[url.pathname], syntax: 'scss'}),
 });
 // Dart Sass gives 2 or 0 for the last value, for reasons of its own.
-const refused = more => [`@use "x:lib" as *;\n${more}\na { b: $n; }`, {importers: [files({lib: '$n: 1 !default;'})]}];
+const once = more => [`@use "x:lib" as *;\n${more}\na { b: $n; }`, {importers: [files({lib: '$n: 1 !default;'})]}];
 
 const cases = {
   'warnings of Bootstrap': ['@import "bootstrap";', bootstrap],
@@ -37,8 +37,8 @@ const cases = {
   'compressed with other characters': ['a { b: "é"; }', {style: 'compressed', sourceMap: true}],
   'without charset': ['a { b: "é"; }', {charset: false, sourceMap: true}],
   'an error of an importer': ['@use "x:lib";', {importers: [{canonicalize() { throw new Error('no network'); }, load() {}}]}],
-  'valid Sass that the engine refuses, an @if': refused('x { $n: 1; a: $n; }\n$n: 0;\n@if true { $n: 2; }'),
-  'valid Sass that the engine refuses, a loop': refused('$n: 0;\nx { $n: 1; a: $n; }\n@each $x in 1 2 { $n: $x; }'),
+  'a local variable before an @if that sets a global one': once('x { $n: 1; a: $n; }\n$n: 0;\n@if true { $n: 2; }'),
+  'a local variable before a loop that sets another': once('$n: 0;\nx { $n: 1; a: $n; }\n@each $x in 1 2 { $n: $x; }'),
 };
 const plain = value => JSON.parse(JSON.stringify(value ?? null));
 const spot = ({offset, line, column}) => ({offset, line, column});

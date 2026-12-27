@@ -30,6 +30,8 @@ pub struct Record {
     pub writes: Vec<(u32, V, u32)>,
     /// The functions and mixins that it defined.
     pub defines: Vec<(Member, u32, u32)>,
+    /// What it took out of `Vars::passed_on`, or would have.
+    pub forgets: Vec<(u32, u32)>,
     /// What came from a `with`.
     pub taken: Vec<Given>,
     /// Whether it has to run again in any case.

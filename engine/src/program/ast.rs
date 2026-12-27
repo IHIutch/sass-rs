@@ -282,6 +282,9 @@ pub enum Stmt {
     DefaultGlobal(u32, u32, bool),
     /// Index into `set_sights`.
     SetSight(u32),
+    /// A block ends that may have had a local variable: its slot and name. See
+    /// `Vars::passed_on`.
+    Forget(u32, u32),
     /// Before an assignment with `!global`, if anyone wants to know: warns if
     /// there is no such variable. The slot, the `sights` that a `!default` looks
     /// at first or `NONE`, and whether it is at the top level.

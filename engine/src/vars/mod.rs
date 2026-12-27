@@ -27,12 +27,12 @@ use slots::Slots;
 #[derive(Default)]
 pub struct Vars {
     slots: Slots,
-    /// Slots of variables for which an assignment set that of another module,
-    /// and the environment. Dart Sass remembers there from then on that such a
-    /// name is global.
+    /// Names of variables for which an assignment set that of another module,
+    /// and the environment. Dart Sass remembers there that such a name is
+    /// global, until a block ends that has a local variable of that name.
     passed_on: Vec<(u32, u32)>,
-    /// The module and the name of variables for which it may forget that.
-    pub forgets: Vec<(u32, u32)>,
+    /// Whether some file may see variables of others without a namespace.
+    pub may_pass_on: bool,
     results: Results,
     pub recorder: Recorder,
     pub links: Links,
@@ -178,6 +178,7 @@ impl Vars {
         for &(slot, value, origin) in &record.writes {
             self.restore(slot, value, origin);
         }
+        self.passed_on.retain(|passed| !record.forgets.contains(passed));
         for &(member, slot, id) in &record.defines {
             self.slots.define(member, slot, id);
             self.forget_results_with(member);

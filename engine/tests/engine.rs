@@ -224,7 +224,6 @@ fn refuses_what_it_does_not_support() {
     for source in [
         "a { @each $z in a b { @each $z in c { b: $z } $z: 8 !global; c: $z } }",
         "@mixin m { @content } a { $z: 1; @include m { $z: 2 !global; b: $z } }",
-        "@use 'm' as *; $x: 3; @each $x in 4 { d { b: $x } } @if true { $x: 2 } b { c: $x }",
         "a { @function f() { $x: 2 !global; @return 1 } $x: 1; b: f() $x }",
         import,
     ] {
@@ -1540,6 +1539,25 @@ fn compiles_other_names_and_loads_again() {
     ] {
         assert_eq!(edits(MODULES, file, from, to), [None; 2], "{from} {to}");
     }
+}
+
+/// Whether flow control sets a variable of the file depends on what ran before.
+#[test]
+fn finds_again_which_variable_flow_control_sets() {
+    let files = &[
+        ("a.scss", "@use 'lib' as *;\n.u { v: 1 }\n$n: 0;\n.x { $n: 1; a: $n }\n@if true { $n: 2 }\nb { c: $n }"),
+        ("_lib.scss", "$n: 5; $m: 5;"),
+    ];
+    for (from, to) in [
+        ("$n: 0;\n", ""),
+        (".u { v: 1 }", "$n: 0; @if true { $n: 3 }"),
+        (".x { $n: 1; a: $n }\n", ""),
+        (".x { $n: 1;", ".x { $n: 1 !global;"),
+        ("{ $n: 2 }", "{ $n: 2 } @if true { $n: 3 }"),
+    ] {
+        assert_eq!(edits(files, "a.scss", from, to), [None; 2], "{from} {to}");
+    }
+    assert_eq!(edits(files, "_lib.scss", "$n: 5;", ""), [None; 2]);
 }
 
 #[test]

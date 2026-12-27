@@ -4,7 +4,7 @@ A measurement for plan 014, taken on 2026-12-26. Dart Sass 1.109.0 (npm `sass`) 
 correct. The engine was the one at `ee6ccd7d` on `research/engine-lean`, which passes all 14,497 cases of
 sass-spec. What had to be tried was tried in a scratch copy with a patch.
 
-**Since plan 020 the engine has what this asks of it**, except for the valid Sass that it refuses, and since plan 021
+**Since plan 020 the engine has what this asks of it**, since plan 027 also need 18, and since plan 021
 [the npm package](../new-engine/package) does needs 1, 2, 4 to 10, 14 and 15, and since plan 022 also
 12 and 13, and since plan 025 also 11, [the command `sass`](../new-engine/package#the-command-sass). The patch and the scratch package are gone. The text and the tables below still say what was measured with
 them, and what was missing then. The last scratch package is in commit `92dffa71`.
@@ -38,7 +38,7 @@ scratch copy and gave what Dart Sass gives.
 | 15 | Colors in messages for a terminal | engine | small | **An addition** | Read: `--color`, `alertColor` |
 | 16 | WebAssembly, for platforms without a native build and for browsers | JavaScript layer | medium | There: it compiles without a change | Tried: 0.72 MB with gzip, 8.6 ms for Bootstrap |
 | 17 | Tell the engine whether an importer looked at the file that loads | engine | small | **An addition.** Without it importers are asked a little more often | Read |
-| 18 | Valid Sass that the engine refuses, [see below](#valid-sass-that-the-engine-refuses) | engine | small | **An addition** that existed before | Reproduced |
+| 18 | Valid Sass that the engine refused, [see below](#valid-sass-that-the-engine-refused) | engine | small | **An addition** that existed before | Reproduced |
 | 19 | Dart Sass 2 | engine | large | 13,231 of 14,227 cases | [See below](#dart-sass-2) |
 | 20 | The old API: `render`, `renderSync` | JavaScript layer | large | – | 273 tests. No tool here calls it. Better not built |
 
@@ -219,9 +219,9 @@ Versions 2.x (now 2.3.0) mostly turn deprecations into errors. The engine passes
 ([dart-sass-2/results/npm.csv](dart-sass-2/results/npm.csv)). Bootstrap 5 tells its users to stay on 1.x. Move when one of these happens:
 Next.js and Angular accept 2.x, Bootstrap 6 is released, or 2.x has a fifth of the downloads.
 
-## Valid Sass that the engine refuses
+## Valid Sass that the engine refused
 
-Since `34f3c43f` the engine stops with an error here, and Dart Sass doesn't:
+From `34f3c43f` until plan 027 the engine stopped with an error here, and Dart Sass doesn't:
 
 ```scss
 @use "library" as *; // has $n
@@ -230,9 +230,9 @@ $n: 0;               // sets that of the library
 @if true { $n: 2; }  // or in a loop
 ```
 
-Dart Sass sets the `$n` of the library to 2 here. If the local one comes after `$n: 0`, it makes a local variable instead,
-and the library keeps 0. It takes about 2,700 tokens to follow it in both. `engine/probe.mjs` shows both cases. It is rare, but the
-error says that valid Sass is not supported, so the user looks at it again before a release.
+Dart Sass sets a global `$n` to 2 here. If the local one comes after `$n: 0`, it makes a local variable instead,
+and the global one stays 0: when a block ends that had an `$n`, it forgets that the name is global. Now the engine does the same.
+`engine/probe.mjs` has both cases. [What the engine still refuses](../new-engine/README.md#what-it-leaves-out) is rarer.
 
 ## What this could not check
 
@@ -261,7 +261,7 @@ dart-sass-2/run.sh                                # sass-spec of 2.3.0 on the en
 node dart-sass-2/npm.mjs                          # downloads, and which versions the tools accept
 
 node engine/replay.mjs [PACKAGE_DIR] [--show]     # the recorded compiles, against `sass`
-node engine/probe.mjs [PACKAGE_DIR]               # options about messages, errors, refused Sass
+node engine/probe.mjs [PACKAGE_DIR]               # options about messages, errors, once refused Sass
 lockf -k /tmp/grass-heavy.lock node engine/measure.mjs
 engine/build.sh                                   # a scratch command and WebAssembly; needs Rust
 lockf -k /tmp/grass-heavy.lock node engine/times.mjs

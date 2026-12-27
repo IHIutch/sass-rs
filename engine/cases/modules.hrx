@@ -2676,3 +2676,83 @@ $x: 2;
 @function used() { @return f(); }
 <===> function-defined-in-a-file-imported-later/_nested.scss
 $x: 3;
+<===> local-of-the-same-name-before-the-top-level/input.scss
+@use "library" as *;
+.x { $n: 1; a: $n; }
+$n: 0;
+@if true { $n: 2; }
+b { c: $n library(); }
+<===> local-of-the-same-name-before-the-top-level/output.css
+.x {
+  a: 1;
+}
+
+b {
+  c: 2 0;
+}
+<===> local-of-the-same-name-before-the-top-level/_library.scss
+$n: 5;
+@function library() { @return $n; }
+<===> local-of-the-same-name-after-the-top-level/input.scss
+@use "library" as *;
+$n: 0;
+.x { $n: 1; a: $n; }
+@each $i in 1, 2 { $n: $i; .y { a: $n; } }
+b { c: $n library(); }
+<===> local-of-the-same-name-after-the-top-level/output.css
+.x {
+  a: 1;
+}
+
+.y {
+  a: 1;
+}
+
+.y {
+  a: 2;
+}
+
+b {
+  c: 0 0;
+}
+<===> local-of-the-same-name-after-the-top-level/_library.scss
+$n: 5;
+@function library() { @return $n; }
+<===> local-of-the-same-name-in-other-blocks/input.scss
+@use "library" as *;
+@mixin wrap { @content; }
+$a: 0;
+@each $a in 7 { .x { a: $a; } }
+@if true { $a: 1; }
+$b: 0;
+@include wrap { $b: 7; .x { b: $b; } }
+@if true { $b: 1; }
+@include wrap { $c: 0 !global; }
+@if true { $c: 1; }
+.y { $d: 0 !global; }
+@if true { $d: 1; }
+.z { $e: 0 !global; $e: 7; }
+@if true { $e: 1; }
+$f: 0;
+@if false { $f: 7; }
+@if true { $f: 1; }
+b { c: $a $b $c $d $e $f; }
+<===> local-of-the-same-name-in-other-blocks/output.css
+.x {
+  a: 7;
+}
+
+.x {
+  b: 7;
+}
+
+b {
+  c: 0 1 0 1 0 1;
+}
+<===> local-of-the-same-name-in-other-blocks/_library.scss
+$a: 5;
+$b: 5;
+$c: 5;
+$d: 5;
+$e: 5;
+$f: 5;

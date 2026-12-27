@@ -604,6 +604,11 @@ impl<'a> Engine<'a> {
                 }
             }
             Stmt::SetSight(id) => self.set_sight(id)?,
+            Stmt::Forget(slot, sym) => {
+                if !self.local(slot).is_undef() {
+                    self.vars.forget_global(sym);
+                }
+            }
             Stmt::NewGlobal(slot, sight, top) => {
                 let at = self.ast.stmt_spans[i as usize + 1];
                 let set = sight != NONE && !self.look(sight).map_err(|e| located(e, at))?.is_unset()
@@ -1695,7 +1700,7 @@ impl<'a> Engine<'a> {
             self.origins.copy(base, first, count);
         }
         self.run.stack.truncate(base);
-        let sees = std::mem::replace(&mut self.vars.current, c.sees);
+        let sees = std::mem::replace(&mut self.vars.current, c.sees.in_call());
         self.run_callable(c.block, span, (c.base, c.around, c.outer), decl.slots, sees)
     }
 

@@ -220,12 +220,12 @@ impl<'a> Parser<'_, 'a> {
         }
         let before = self.frame.clears.pop().unwrap();
         self.frame.callables.truncate(callables);
-        let after = Vec::from_iter(self.frame.before_forwards.map(Stmt::DropForwards));
+        let mut after = Vec::from_iter(self.frame.before_forwards.map(Stmt::DropForwards));
         (self.frame.forwarding, self.frame.before_forwards) = forwarding;
         for l in self.frame.locals.split_off(mark) {
             self.mark(l.sym, super::HID)?;
-            if self.kind == In::File && (l.global == NONE || !self.flow_only) {
-                self.vars.forgets.push((self.module, l.sym));
+            if self.kind == In::File && self.vars.may_pass_on {
+                after.push(Stmt::Forget(l.slot, l.sym));
             }
         }
         self.frame.next = next;
@@ -819,7 +819,6 @@ impl<'a> Parser<'_, 'a> {
             self.mark(sym, super::PASSED)?;
             if global && !self.deep_globals.contains(&sym) {
                 self.deep_globals.push(sym);
-                self.vars.forgets.push((module, sym));
             }
             if self.at_top() && default && module != 0 {
                 self.vars.allow_config(self.module, sym);
@@ -1513,6 +1512,7 @@ impl<'a> Parser<'_, 'a> {
         let text = self.tpl_of(parts);
         match file {
             Some(url) if !modified => {
+                self.vars.may_pass_on = true;
                 let url = self.normal_url(url, self.span(start, end))?;
                 let text = "Sass @import rules are deprecated and will be removed in Dart Sass 3.0.0.\n\nMore info \
                             and automated migrator: https://sass-lang.com/d/import";
@@ -1643,6 +1643,7 @@ impl<'a> Parser<'_, 'a> {
             self.ws_all()?;
             if self.take(b'*') {
                 name = NONE;
+                self.vars.may_pass_on = true;
             } else {
                 let n = self.ident()?;
                 name = self.v.intern_static(n);

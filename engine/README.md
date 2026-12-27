@@ -414,8 +414,6 @@ not guess. No case of sass-spec and none of the fifteen projects needs one:
   100,000 steps. (Bulma needs 584.)
 - **An empty `url()` in a compressed `@import`**: Dart Sass crashes.
 - **What depends on the names that Dart Sass looked up before**:
-  - after `$x: 1` at the top level, where `@use "m" as *` gives another `$x`: setting `$x` in `@if` or `@each`,
-    if a block of the file also has a local `$x` or sets it with `!global`
   - `@import` in a block, of a file that forwards a variable, mixin or function that the block also has, or
     next to `!global` or a mixin in the block
   - a mixin or function of a block that runs again, if something refers to it
@@ -456,7 +454,7 @@ Every check compares with Dart Sass 1.109.0.
 - **The fifteen projects**: CSS, messages and source maps, printed normally and compressed, and loaded in
   ten ways, such as with `@use`, with `@import` in a rule and with `meta.load-css()`. With two stylesheets that import Bulma
   and USWDS it is 297 in all.
-- **`cases/`**: 1,083 stylesheets of our own with the answers of Dart Sass, for what sass-spec does not cover, such as
+- **`cases/`**: 1,130 stylesheets of our own with the answers of Dart Sass, for what sass-spec does not cover, such as
   colors and silent or fatal deprecations.
 - **The 500 most used stylesheets of npm packages**, once: the same CSS for all of them. They come from 75
   packages. 271 give no CSS by themselves, as they only define variables and mixins.
