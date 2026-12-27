@@ -67,6 +67,41 @@ the newest Node.js. The addons stay in the cache of GitHub, so a run only builds
 If an addon doesn't load, the WebAssembly takes over. Nothing says so but `SASS_SHOW_ENGINE=1`. On Windows at most
 16 compiles run at the same time then, since each needs 10 to 20 MB. More of them wait.
 
+## Differences from `sass`
+
+[2,351 of 2,496 comparisons](#commands) with `sass` give the same CSS, errors, warnings and source maps. The others are listed
+[with a reason each](test/known.json). On top of that sass-spec passes, and 500 of the most used stylesheets on npm give the same. This is what can be noticed:
+
+**Missing.** Each of these throws an error that names it:
+
+- The old API: `render`, `renderSync` and `types`.
+- `new SassFunction()`: functions that JavaScript makes and Sass calls through a variable.
+- A few rare kinds of Sass, such as calls that are nested more than 400 deep, and some combinations of `@import` in a block with `@forward`.
+  [The whole list](../engine/README.md#what-it-leaves-out)
+
+**In the API:**
+
+- Deprecations of the JavaScript classes, such as `color.red`, go to the console instead of to your `logger`.
+- An importer is asked about an `@import` in a block when the file is read, not when the block runs. So the order can differ.
+- An error about a loaded file that isn't UTF-8 shows the line that loads it, not the place in that file.
+- If a stylesheet is broken in two ways, the error can be about the other one.
+
+**In the command**, where [165 of 165 situations](../parity/cli) and all 50 flags are the same:
+
+- `--trace` adds nothing to an error.
+- `--indented` with a file that ends in `.scss` doesn't warn about `fs-importer-cwd`.
+- After an error, `--update` only knows the files up to that error.
+- `--interactive` prints the `>>` elsewhere in a terminal, accepts a `;` at the end, and words a few errors in another way.
+- `--watch` compiles a file that was moved into place with an old date. `sass` keeps the old CSS then.
+
+**Not tested:** build tools other than Vite 8, such as webpack.
+
+**In WebAssembly on Windows** it can't read from network drives (`\\server\folder`).
+
+**In WebAssembly in Node.js** an edit costs a whole compile. `SASS_SHOW_ENGINE=1 npx sass --version` prints which engine runs.
+**In browsers and Workers** `compile`, `loadPaths`, `findFileUrl` and `NodePackageImporter` throw an error that says that there are
+no files. `compileString` can't wait until the WebAssembly is there, so if it comes first, it blocks the page for that time.
+
 ## Commands
 
 ```bash

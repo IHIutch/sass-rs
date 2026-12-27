@@ -11,7 +11,7 @@ JavaScript API, the command, build tools and other people's stylesheets. What `s
 | [npm](npm) | 500 of the most used stylesheets on npm, from 74 packages |
 | [engine](engine) | `probe.mjs`: options about messages, and errors. `measure.mjs`: times and memory |
 
-What the package does differently is in [its README](../package/README.md#what-is-different).
+What the package does differently is in [INTERNALS.md](../package/INTERNALS.md#differences-from-sass).
 
 ## Run them
 

@@ -1,11 +1,10 @@
 # sass-rs
 
 A Sass compiler in Rust that takes the place of [`sass`](https://www.npmjs.com/package/sass) in Node.js, Vite, browsers and
-Cloudflare Workers. **[How to use it](package/README.md)** has its own page.
+Cloudflare Workers. **[Install and use it](package/README.md)**, with its speed and memory.
 
-**This is not the official Sass, and the Sass team has nothing to do with it.** The official one is
-[Dart Sass](https://github.com/sass/dart-sass). What version 1.109.0 of it does counts as correct here, and where this
-compiler does something else, that is a bug or stands in [the list of differences](package/README.md#what-is-different).
+What [Dart Sass](https://github.com/sass/dart-sass) 1.109.0 does counts as correct here.
+[The differences](package/INTERNALS.md#differences-from-sass) are few.
 
 | Folder | What it has |
 |---|---|

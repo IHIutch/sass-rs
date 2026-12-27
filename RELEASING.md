@@ -61,7 +61,7 @@ Nobody can use the number of a version again, so the fix always gets a new one.
   anyone from getting it, so release the fix, or first the old code again under a new number.
 
 Those who have the bad version keep it until they update. They can go back to `sass` at any time:
-[how](package/README.md#switch-and-switch-back).
+[how](package/README.md#install).
 
 ## Follow a new Dart Sass
 
