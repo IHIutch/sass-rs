@@ -100,7 +100,7 @@ In the last row `sass` is faster, since a call here goes to another thread and b
 - `--trace` adds nothing to an error.
 - `--indented` with a file that ends in `.scss` doesn't warn about `fs-importer-cwd`.
 - After an error, `--update` only knows the files up to that error.
-- `--interactive` words a few errors in another way.
+- `--interactive` prints the `>>` elsewhere in a terminal, accepts a `;` at the end, and words a few errors in another way.
 - `--watch` compiles a file that was moved into place with an old date. `sass` keeps the old CSS then.
 
 **Not tested:** build tools other than Vite 8, such as webpack.
