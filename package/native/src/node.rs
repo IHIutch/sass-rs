@@ -73,7 +73,7 @@ impl Drop for Line {
     /// After a bug in the engine.
     fn drop(&mut self) {
         if self.owes.get() {
-            let failed = Some("The compiler crashed.".to_owned());
+            let failed = Some("sass-rs crashed. This is a bug in it.".to_owned());
             crate::Line::finish(self, Done { failed, crashed: true, ..Done::default() });
         }
     }
@@ -148,7 +148,7 @@ impl Thread {
     #[napi]
     pub fn wait(&self) -> Result<Event> {
         let events = self.events.as_ref().ok_or_else(|| Error::from_reason("events go to a function"))?;
-        events.recv().map_err(|_| Error::from_reason("The compiler crashed."))
+        events.recv().map_err(|_| Error::from_reason("sass-rs crashed. This is a bug in it."))
     }
 
     /// Ends the thread once it has nothing to do, which frees what it kept.

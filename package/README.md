@@ -1,8 +1,18 @@
-# The npm package around the engine
+# sass-rs
 
-What someone gets who writes `"sass": "file:sass-1.109.0.tgz"` in their `package.json`: the JavaScript API and the command
-`sass` of Dart Sass 1.109.0 with this engine: native in Node.js, and in WebAssembly in browsers, Cloudflare Workers and on systems
-without a native build. A research package. It is not published.
+A Sass compiler with the JavaScript API and the command `sass` of Dart Sass 1.109.0: native in Node.js, and in WebAssembly in
+browsers, Cloudflare Workers and on systems without a native build.
+
+**This is not the official Sass, and the Sass team has nothing to do with it.** The official one is the package
+[`sass`](https://www.npmjs.com/package/sass), and what it does counts as correct here.
+
+It takes the place of `sass` under that name, so nothing else changes. Vite asks for `sass` ^1.70.0, so npm needs the last line until
+the version of this package is 1.109.0. pnpm and Yarn don't:
+
+```json
+"devDependencies": { "sass": "npm:sass-rs@^0.1.0" },
+"overrides": { "vite": { "sass": "$sass" } }
+```
 
 Vite uses `sass-embedded` instead of this package, without saying so, if any package brings it into `node_modules`.
 `npm ls sass-embedded` shows whether one does.
@@ -195,14 +205,16 @@ node test/life.mjs 20                         # programs that end, fail or wait 
 node test/beside.mjs DIRECTORY_OF_GRASS       # next to another addon with mimalloc, `ihiutch-grass@0.15.0`
 node test/projects.mjs DIRECTORY_OF_SASS CORPUS # the fifteen projects of the engine; ../gates/corpus.sh fetches them
 node test/same.mjs DIRECTORY_OF_SASS ./test/wasm.cjs # the same in WebAssembly, in Node.js
+node test/registry.mjs TOOLS PACKAGE.tgz       # from a registry on this computer, into projects with npm, pnpm and Yarn
+node licenses.mjs                             # writes THIRD-PARTY-LICENSES.md; --check compares
 node test/memory.mjs DIRECTORY_OF_SASS CORPUS # three projects and 66 cases without files, in WebAssembly in Node.js
 tsc --noEmit --strict --module nodenext --target esnext --typeRoots none test/types.mts
 node ../../parity/js-api/run.mjs "$PWD"       # the tests of the API in sass-spec
 node ../../parity/cli/run.mjs ./sass.js       # the 165 situations of the command, 35 s
 node ../../parity/cli/times.mjs ./sass.js     # times of the command; without a program, of `sass` and `sass-embedded`
-npm pack --pack-destination /tmp && node ../../parity/tools/use.mjs sass /tmp/sass-1.109.0.tgz # Vite, installed
-node ../../parity/tools/use.mjs --functions sass /tmp/sass-1.109.0.tgz # the same with functions and pkg:
-node test/places/run.mjs TOOLS CORPUS /tmp/sass-1.109.0.tgz # in browsers, a Worker and Node.js; --times for times
+npm pack --pack-destination /tmp && node ../../parity/tools/use.mjs sass /tmp/sass-rs-0.1.0.tgz # Vite, installed
+node ../../parity/tools/use.mjs --functions sass /tmp/sass-rs-0.1.0.tgz # the same with functions and pkg:
+node test/places/run.mjs TOOLS CORPUS /tmp/sass-rs-0.1.0.tgz # in browsers, a Worker and Node.js; --times for times
 ./copy-values.sh SASS_EMBEDDED_DIR SASS_DIR   # the classes of values of another version
 ```
 

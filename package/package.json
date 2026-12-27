@@ -1,9 +1,12 @@
 {
-  "name": "sass",
-  "version": "1.109.0",
-  "private": true,
-  "description": "The JavaScript API of Dart Sass on another compiler. A research package that is not published.",
+  "name": "sass-rs",
+  "version": "0.1.0",
+  "description": "A fast Sass compiler with the JavaScript API and the command of Dart Sass 1.109.0. Not an official project of Sass.",
+  "keywords": ["sass", "scss", "css", "compiler", "preprocessor", "rust", "wasm"],
   "license": "MIT",
+  "repository": {"type": "git", "url": "git+https://github.com/IHIutch/sass-rs.git", "directory": "package"},
+  "homepage": "https://github.com/IHIutch/sass-rs#readme",
+  "bugs": "https://github.com/IHIutch/sass-rs/issues",
   "engines": {"node": ">=20.19.0"},
   "bin": {"sass": "sass.js"},
   "dependencies": {"chokidar": "^5.0.0", "colorjs.io": "^0.7.0", "immutable": "^5.1.5"},
@@ -20,5 +23,6 @@
       "default": "./browser.mjs"
     }
   },
-  "files": ["*.cjs", "*.mjs", "sass.js", "lib", "types", "engine.*.node", "engine.wasm"]
+  "scripts": {"prepublishOnly": "echo 'Publish the file that the workflow tested, not this folder.' && exit 1"},
+  "files": ["*.cjs", "*.mjs", "!licenses.mjs", "sass.js", "lib", "types", "engine.*.node", "engine.wasm", "THIRD-PARTY-LICENSES.md"]
 }

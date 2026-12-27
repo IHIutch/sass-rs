@@ -69,7 +69,7 @@ const keyOf = ({kind, number, url, fromImport, containing}) =>
 
 // What someone gets after a bug in the engine, or if a stylesheet needs more
 // stack than there is. That instance is lost, and the next compile gets another.
-const crashed = {failed: 'The compiler crashed.', said: [], loaded: [], missed: []};
+const crashed = {failed: 'sass-rs crashed. This is a bug in it.', said: [], loaded: [], missed: []};
 
 // Compiles that follow each other share nothing yet.
 class Sessions {

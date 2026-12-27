@@ -1,8 +1,8 @@
 // What someone writes in TypeScript with this package. It only has to compile:
 //   tsc --noEmit --strict --module nodenext --target esnext --typeRoots none test/types.mts
 import {OrderedMap} from 'immutable';
-import * as sass from 'sass';
-import type {CompileResult, Exception, FileImporter, Importer, Logger, Options, StringOptions} from 'sass';
+import * as sass from 'sass-rs';
+import type {CompileResult, Exception, FileImporter, Importer, Logger, Options, StringOptions} from 'sass-rs';
 
 const memory: Importer<'sync'> = {
   canonicalize: (url, {fromImport, containingUrl}) => (fromImport ? containingUrl : new URL(`memory:${url}`)),

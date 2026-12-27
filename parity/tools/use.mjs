@@ -33,6 +33,8 @@ async function install(name, port) {
   const file = path.join(root, 'package.json');
   const all = JSON.parse(fs.readFileSync(file, 'utf8'));
   const [key, value] = name.endsWith('.tgz') ? ['sass', `file:${path.resolve(name)}`] : [name, '1.109.0'];
+  // Vite asks for `sass` ^1.70.0, and npm refuses our 0.1.0 without this.
+  const overrides = {vite: {sass: '$sass'}};
   const files = {...start, ...vite(port, false)};
   if (hasFunctions) {
     files['functions.js'] = project.withFunctions.config(key);
@@ -40,7 +42,7 @@ async function install(name, port) {
     files['vite.config.js'] = `import {functions, importers} from './functions.js';\n${config}`;
   }
   write(root, files);
-  fs.writeFileSync(file, JSON.stringify({...all, devDependencies: {[key]: value}}, null, 2));
+  fs.writeFileSync(file, JSON.stringify({...all, devDependencies: {[key]: value}, ...(key !== name && {overrides})}, null, 2));
   // On Windows `npm` is a script, which needs a shell.
   const npm = ['install', '--prefer-offline', '--no-audit', '--no-fund', '--silent'];
   await promisify(execFile)('npm', npm, {cwd: root, shell: process.platform === 'win32'});

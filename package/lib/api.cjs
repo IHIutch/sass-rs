@@ -3,6 +3,7 @@ const {Version, deprecations} = require('./deprecations.cjs');
 const {Exception, Logger, say} = require('./messages.cjs');
 const {readOptions, running} = require('./options.cjs');
 const platform = require('./platform.cjs');
+const {dartSass, ours} = require('./version.cjs');
 
 /** What the caller gets for the result of a compile. */
 function finish(done, compile) {
@@ -98,7 +99,7 @@ class AsyncCompiler {
 /** Stands for a part of `sass` that this package lacks, and says so when it is used. */
 function missing(name) {
   const fail = () => {
-    throw new Error(`sass.${name} is not supported yet by this compiler.`);
+    throw new Error(`sass.${name} is not supported yet by sass-rs.`);
   };
   // Nothing is an instance of it, which some programs ask.
   const get = (of, key) => (typeof key === 'symbol' || ['prototype', 'then'].includes(key) ? of[key] : fail());
@@ -120,7 +121,8 @@ module.exports = {
   NodePackageImporter: platform.NodePackageImporter,
   Version,
   deprecations,
-  info: 'dart-sass\t1.109.0\tNAME',
+  // Build tools look for `dart-sass` and the version of Dart Sass.
+  info: `dart-sass\t${dartSass}\t${ours}`,
   ...Object.fromEntries(lacking.map(name => [name, missing(name)])),
 };
 

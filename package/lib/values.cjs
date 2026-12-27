@@ -147,7 +147,7 @@ function writeValue(value, lists, context) {
     } else {
       const name = Object.keys(references).find(name => value instanceof references[name]);
       if (!name) throw `${value} is not a sass.Value.`;
-      if (value.callback) throw 'Functions made with `new sass.SassFunction()` are not supported yet by this compiler.';
+      if (value.callback) throw 'Functions made with `new sass.SassFunction()` are not supported yet by sass-rs.';
       if (value.compileContext !== context) throw `${value} does not belong to current compilation.`;
       parts.push(kind[name], value.id);
     }

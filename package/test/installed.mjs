@@ -40,7 +40,8 @@ async function script(name, args, options) {
 
 async function install() {
   fs.writeFileSync(path.join(root, 'package.json'), '{"private": true}');
-  await script('npm', ['install', '--no-audit', '--no-fund', '--silent', packed]);
+  // As people do who use it in place of `sass`.
+  await script('npm', ['install', '--no-audit', '--no-fund', '--silent', `sass@file:${packed}`]);
   return path.join(root, 'node_modules/sass');
 }
 let ours = await install();
@@ -78,7 +79,8 @@ const checks = {
   // What npm makes of `bin`.
   bin: async () => {
     const printed = await script(path.join(root, 'node_modules/.bin/sass'), ['--version']);
-    return {code: printed.startsWith('1.109.0') ? 0 : 1, printed};
+    const {name, version} = JSON.parse(fs.readFileSync(path.join(ours, 'package.json'), 'utf8'));
+    return {code: printed.trim() === `1.109.0 compiled with ${name} ${version}` ? 0 : 1, printed};
   },
   command: async () => {
     if (!isWindows) return node(command, ...program);

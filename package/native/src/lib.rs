@@ -428,7 +428,7 @@ fn done(result: Result<Output, Failure>, work: Work, settings: &Settings, shared
             Done { said, ..with_output(output, settings, shared) }
         }
         Err(Failure { error, messages }) if error.kind == Kind::Unsupported => {
-            let failed = format!("This compiler does not support {} yet.", error.message);
+            let failed = format!("sass-rs does not support {} yet.", error.message);
             Done { failed: Some(failed), said: all(messages), ..Done::default() }
         }
         Err(Failure { error, messages }) => {
