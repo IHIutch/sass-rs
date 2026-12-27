@@ -191,6 +191,8 @@ Only odd input shows these:
   of `math.log()`.
 - An escape in the name of an unknown at-rule is resolved, an escaped space before the end of a line of a
   custom property or before `{` loses a space, and the recommendation in a warning keeps escapes.
+- After a selector that ends its line, `a { .x\n, q {…} }` breaks the line of the CSS too.
+- In the indented syntax, a selector such as `#{".v"}/*c*/` leads to the `#` in the source map.
 - `if($condition, $rest...)` evaluates all arguments, which shows if one of them warns or fails.
 - Line numbers in messages, if a file mixes `\n` with a lone `\r`.
 - On a stylesheet that is broken in two ways, or in an unusual one, the error can be another one, or be marked

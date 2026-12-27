@@ -87,9 +87,9 @@ tsc --noEmit --strict --module nodenext --target esnext --typeRoots none test/ty
 node ../parity/js-api/run.mjs "$PWD"       # the tests of the API in sass-spec
 node ../parity/cli/run.mjs ./sass.js       # the 165 situations of the command, 35 s
 node ../parity/cli/times.mjs ./sass.js     # times of the command; without a program, of `sass` and `sass-embedded`
-npm pack --pack-destination /tmp && node ../parity/tools/use.mjs sass /tmp/sass-rs-0.1.0.tgz # Vite, installed
-node ../parity/tools/use.mjs --functions sass /tmp/sass-rs-0.1.0.tgz # the same with functions and pkg:
-node test/places/run.mjs TOOLS CORPUS /tmp/sass-rs-0.1.0.tgz # in browsers, a Worker and Node.js; --times for times
+npm pack --pack-destination /tmp && node ../parity/tools/use.mjs sass /tmp/sass-rs-*.tgz # Vite, installed
+node ../parity/tools/use.mjs --functions sass /tmp/sass-rs-*.tgz # the same with functions and pkg:
+node test/places/run.mjs TOOLS CORPUS /tmp/sass-rs-*.tgz # in browsers, a Worker and Node.js; --times for times
 ./copy-from-sass.sh                          # what comes from `sass`, again for another version of it
 ```
 

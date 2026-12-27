@@ -25,8 +25,8 @@ engine/gates/corpus.sh corpus                 # fetches fifteen real projects, 6
 engine/gates/all.sh "$PWD/corpus"             # sass-spec, the projects, the tests and Clippy
 
 parity/setup.sh                               # fetches `sass`, Vite and more to ~/.cache/sass-rs
-(cd package && npm pack)                      # sass-rs-0.1.0.tgz, for this system and WebAssembly only
-node package/test/installed.mjs package/sass-rs-0.1.0.tgz # installs that file, and compares it with `sass`
+(cd package && npm pack)                      # sass-rs-*.tgz, for this system and WebAssembly only
+node package/test/installed.mjs package/sass-rs-*.tgz # installs that file, and compares it with `sass`
 ```
 
 [engine](engine/README.md#run-it-again), [package](package/INTERNALS.md#commands) and [parity](parity/README.md#run-them) have more checks.
