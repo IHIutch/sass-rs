@@ -47,7 +47,7 @@ async function install() {
 let ours = await install();
 if (isWasm) {
   for (const name of fs.readdirSync(ours)) if (name.endsWith('.node')) fs.rmSync(path.join(ours, name));
-  await script('npm', ['pack', '--silent', '--pack-destination', root], {cwd: ours});
+  await script('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', root], {cwd: ours});
   packed = path.join(root, path.basename(packed));
   ours = await install();
 }

@@ -23,4 +23,29 @@ node package/test/installed.mjs package/sass-rs-*.tgz
 For more checks, see the [compiler tests](engine/README.md#run-it-again),
 [package tests](package/INTERNALS.md#commands) and [comparisons with `sass`](parity/README.md#run-them).
 
-See [RELEASING.md](RELEASING.md) for release instructions.
+## Updating Dart Sass
+
+Update [dart-sass.json](dart-sass.json) with the new version and full commit hashes.
+Use the last [sass-spec](https://github.com/sass/sass-spec/commits) commit before the release and a
+[sass](https://github.com/sass/sass/commits) commit from the following day to include any late type updates.
+
+Run these commands from the repository root. The license generator needs the Rust documentation from `rustup component add rust-docs`.
+
+```bash
+parity/setup.sh
+package/copy-from-sass.sh
+sass=${PARITY_WORK:-$HOME/.cache/sass-rs}/dart/node_modules/sass
+node parity/cli/run.mjs --save node "$sass/sass.js"
+node parity/js-api/run.mjs "$sass" --csv parity/js-api/results/sass.csv
+node engine/gates/answer.mjs
+node package/licenses.mjs
+```
+
+Review the diff against the Dart Sass changelog. Run the build and checks above, then run
+`node parity/npm/run.mjs` to compare published stylesheets. Add tests for new flags and deprecations.
+After resolving discrepancies, refresh the [compiler](engine/README.md#run-it-again) and JavaScript API baselines.
+
+```bash
+engine/gates/spec.sh "" update
+node parity/js-api/run.mjs package --csv parity/js-api/results/package.csv
+```

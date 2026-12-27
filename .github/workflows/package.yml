@@ -1,11 +1,3 @@
-# Builds the package `sass-rs` for all systems, and checks the one packed file on each of them.
-# A tag such as `v0.1.1` then publishes exactly this file. Anything else never publishes: it
-# only keeps the file for 30 days. See RELEASING.md.
-#
-#   gh workflow run package.yml                            all systems
-#   gh workflow run package.yml -f only=windows,linux-x64  only those whose names start so, with
-#                                                          the addons of an earlier run for the others
-#   gh workflow run package.yml -f published=0.1.0         the checks with what npm has
 name: Package
 
 on:
@@ -14,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "Only the systems whose names start so, with commas"
+        description: "Test platform prefixes, e.g. windows,linux-arm64 (blank for all)"
         default: ""
       published:
-        description: "Check this version from npm instead of building one"
+        description: "Test an existing npm version instead of building from source"
         default: ""
 
 permissions:
@@ -27,8 +19,6 @@ concurrency:
   group: package-${{ github.ref }}
 
 env:
-  RUST: "1.101.0"
-  # Without this, cargo also installs what only the checks of the engine need.
   RUSTUP_TOOLCHAIN: "1.101.0"
   OLDEST_NODE: "20.19.0"
   NEWEST_NODE: "26.15.1"
@@ -38,74 +28,26 @@ defaults:
     shell: bash
 
 jobs:
-  choose:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     outputs:
-      builds: ${{ steps.choose.outputs.builds }}
-      tests: ${{ steps.choose.outputs.tests }}
-      sources: ${{ steps.choose.outputs.sources }}
+      builds: ${{ steps.matrix.outputs.builds }}
+      tests: ${{ steps.matrix.outputs.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - id: choose
+      - id: matrix
         env:
-          only: ${{ inputs.only }}
-          published: ${{ inputs.published }}
-        run: |
-          # Better now than after an hour of checks.
-          version=$(jq -r .version package/package.json)
-          if [[ $GITHUB_REF == refs/tags/* && $GITHUB_REF != "refs/tags/v$version" ]]; then
-            echo "The tag is ${GITHUB_REF#refs/tags/}, but package.json has $version"
-            exit 1
-          fi
-          # An entry of the list is the start of a name. For a test it needs the addon of its
-          # system, and WebAssembly, which `linux-x64` builds.
-          pick() {
-            jq -c --arg only "$only" --argjson builds "$1" 'map(select($only == "" or
-              ($builds and .name == "linux-x64") or (.name as $name | $only | [scan("[^, ]+")] | any(. as $one |
-                ($name | startswith($one)) or ($builds and ($one | startswith($name)))))))'
-          }
-          # GitHub often has no Mac with an Apple chip for 15 minutes and then gives up, so
-          # an Intel Mac builds for both.
-          builds='[
-            {"name": "macos", "runner": "macos-15-intel"},
-            {"name": "linux-x64", "runner": "ubuntu-latest", "processor": "x86_64",
-              "gnu": "quay.io/pypa/manylinux2014_x86_64@sha256:f81113e126974508e12937930bb5a5bcee46584068c63bad39b0c2f55b9ed302",
-              "musl": "quay.io/pypa/musllinux_1_2_x86_64@sha256:5fdd4aec2d1a380ca260a4de3be54caefd5630548d7c1cf1fdeec3d9226d9d7e"},
-            {"name": "linux-arm64", "runner": "ubuntu-24.04-arm", "processor": "aarch64",
-              "gnu": "quay.io/pypa/manylinux2014_aarch64@sha256:e4d7d26b1d37a6b0d7a81375578c40f30caeed714f4c4e4ef0d2bce2468dc8db",
-              "musl": "quay.io/pypa/musllinux_1_2_aarch64@sha256:7181a1cba349a129528a5c38e6a5444c433817d136af19be11bd634b7a2fbdf6"},
-            {"name": "windows", "runner": "windows-latest"}]'
-          debian='"oldest": "node:20.19.0-bullseye@sha256:592d1ea2f45d8c96067f81d3a4a6f0d36349c5dab97c14357333e74bf31f1a7d",
-            "newest": "node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be"'
-          alpine='"oldest": "node:20.19.0-alpine@sha256:8bda036ddd59ea51a23bc1a1035d3b5c614e72c01366d989f4120e8adca196d4",
-            "newest": "node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33"'
-          tests='[
-            {"name": "macos-arm64", "runner": "macos-15", "processor": "arm64"},
-            {"name": "macos-x64", "runner": "macos-15-intel", "processor": "x64"},
-            {"name": "linux-x64", "runner": "ubuntu-latest", '$debian'},
-            {"name": "linux-x64-musl", "runner": "ubuntu-latest", '$alpine'},
-            {"name": "linux-arm64", "runner": "ubuntu-24.04-arm", '$debian'},
-            {"name": "linux-arm64-musl", "runner": "ubuntu-24.04-arm", '$alpine'},
-            {"name": "windows-x64", "runner": "windows-latest", "processor": "x64"},
-            {"name": "linux-x64-wasm", "runner": "ubuntu-latest", "processor": "x64", "wasm": "--wasm"},
-            {"name": "windows-x64-wasm", "runner": "windows-latest", "processor": "x64", "wasm": "--wasm"},
-            {"name": "linux-x64-engine", "runner": "ubuntu-latest", "engine": true}]'
-          # All that goes into an addon. The same sources need no new build.
-          sources=$(git ls-tree HEAD package/{native,build.sh} engine/{src,Cargo.toml} | git hash-object --stdin)
-          {
-            [ -z "$published" ] && echo "builds=$(pick true <<< "$builds")" || echo "builds=[]"
-            echo "tests=$(pick false <<< "$tests")"
-            echo "sources=$RUST-$sources"
-          } | tee -a "$GITHUB_OUTPUT"
+          ONLY: ${{ inputs.only }}
+          PUBLISHED: ${{ inputs.published }}
+        run: node .github/package-matrix.mjs >> "$GITHUB_OUTPUT"
 
   build:
-    needs: choose
-    if: needs.choose.outputs.builds != '[]'
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.choose.outputs.builds) }}
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
     name: build ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -115,37 +57,29 @@ jobs:
       - id: built
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: built
-          key: sass-addons-${{ matrix.name }}-${{ needs.choose.outputs.sources }}
-          enableCrossOsArchive: true
-      - name: Build for macOS
-        if: steps.built.outputs.cache-hit != 'true' && matrix.name == 'macos'
+          path: package/engine.*
+          key: addons-${{ matrix.name }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('package/native/**', 'package/build.sh', 'engine/src/**', 'engine/Cargo.toml', '.github/package-matrix.mjs', '.github/workflows/package.yml') }}
+      - name: Build macOS, Windows or WebAssembly targets
+        if: steps.built.outputs.cache-hit != 'true' && matrix.targets
+        env:
+          TARGETS: ${{ matrix.targets }}
         run: |
-          rustup toolchain install "$RUST" --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
-          for target in aarch64-apple-darwin x86_64-apple-darwin; do package/build.sh "$target"; done
-      - name: Build for Windows
-        if: steps.built.outputs.cache-hit != 'true' && matrix.name == 'windows'
-        run: |
-          rustup toolchain install "$RUST" --profile minimal
-          package/build.sh x86_64-pc-windows-msvc
-      - name: Build WebAssembly
-        if: steps.built.outputs.cache-hit != 'true' && matrix.name == 'linux-x64'
-        run: |
-          rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown
-          package/build.sh wasm
-      # In images with an old C library. Newer ones than those run the addon too.
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$TARGETS"
+          IFS=, read -ra targets <<< "$TARGETS"
+          for target in "${targets[@]}"; do
+            package/build.sh "${target/wasm32-unknown-unknown/wasm}" --locked
+          done
       - name: Build for Linux
         if: steps.built.outputs.cache-hit != 'true' && matrix.gnu
         run: |
           for library in gnu musl; do
             target=${{ matrix.processor }}-unknown-linux-$library
             [ $library = gnu ] && image=${{ matrix.gnu }} || image=${{ matrix.musl }}
-            rustup toolchain install "$RUST-$target" --profile minimal --force-non-host
-            docker run --rm -v "$PWD:/src" -v "$HOME/.rustup/toolchains/$RUST-$target:/rust:ro" -e CARGO_HOME=/tmp/cargo \
-              "$image" bash -c 'PATH=/rust/bin:$PATH /src/package/build.sh "$0"' "$target"
+            rustup toolchain install "$RUSTUP_TOOLCHAIN-$target" --profile minimal --force-non-host
+            docker run --rm -v "$PWD:/src" -v "$HOME/.rustup/toolchains/$RUSTUP_TOOLCHAIN-$target:/rust:ro" -e CARGO_HOME=/tmp/cargo \
+              "$image" bash -c 'PATH=/rust/bin:$PATH /src/package/build.sh "$0" --locked' "$target"
           done
-      # Newer versions of glibc run it too.
-      - name: Check what the addons need
+      - name: Check musl linkage and the glibc 2.17 baseline
         if: steps.built.outputs.cache-hit != 'true' && matrix.gnu
         working-directory: package
         run: |
@@ -162,29 +96,33 @@ jobs:
             loose=$(objdump -T "$file" | awk '/\*UND\*/ && !/ w / && !/\(|GLIBC|GCC/ {print $NF}' | grep -Ev '^(napi_|node_api_)' || true)
             [ -z "$loose" ] || { echo "Without a version: $loose"; exit 1; }
           done
-      - if: steps.built.outputs.cache-hit != 'true'
-        run: mkdir -p built && mv package/engine.* built/ && ls -l built
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: binaries-${{ matrix.name }}
+          path: package/engine.*
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
   pack:
-    needs: [choose, build]
-    if: ${{ !cancelled() && needs.choose.result == 'success' }}
+    needs: [plan, build]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.build.result == 'success' || (inputs.published != '' && needs.build.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Each unpacks its files into the same folder.
-      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with: {path: built, key: "sass-addons-macos-${{ needs.choose.outputs.sources }}", enableCrossOsArchive: true}
-      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with: {path: built, key: "sass-addons-linux-x64-${{ needs.choose.outputs.sources }}", enableCrossOsArchive: true}
-      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with: {path: built, key: "sass-addons-linux-arm64-${{ needs.choose.outputs.sources }}", enableCrossOsArchive: true}
-      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with: {path: built, key: "sass-addons-windows-${{ needs.choose.outputs.sources }}", enableCrossOsArchive: true}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: ${{ !inputs.published }}
+        with:
+          pattern: binaries-*
+          merge-multiple: true
+          path: package
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NEWEST_NODE }}
-      - name: Take what npm has
+      - name: Download the published tarball
         if: inputs.published
         env:
           PUBLISHED: ${{ inputs.published }}
@@ -194,35 +132,37 @@ jobs:
       - name: Pack
         if: ${{ !inputs.published }}
         run: |
-          mv built/* package && cd package
-          if strings -a engine.* | grep -E '/Users/|/home/|/root/|[A-Z]:\\Users\\'; then echo "A path of a computer"; exit 1; fi
+          cd package
+          strings -a engine.* > "$RUNNER_TEMP/binary-strings"
+          if grep -E '/Users/|/home/|/root/|[A-Z]:\\Users\\' "$RUNNER_TEMP/binary-strings"; then echo "Found a local build path"; exit 1; fi
           npm pack --pack-destination "$RUNNER_TEMP"
           for file in LICENSE.md THIRD-PARTY-NOTICES.md README.md; do
             tar -xOf "$RUNNER_TEMP"/sass-rs-*.tgz "package/$file" | cmp "../$file" -
           done
-      - name: What npm calls the integrity of this file
+      - name: Print npm integrity hash
         run: echo "sha512-$(openssl dgst -sha512 -binary "$RUNNER_TEMP"/sass-rs-*.tgz | base64 -w0)"
+      - name: Verify all seven native addons and WebAssembly
+        if: ${{ !inputs.only }}
+        run: |
+          tar -xzf "$RUNNER_TEMP"/sass-rs-*.tgz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/package"
+          for name in darwin-{arm64,x64} linux-{x64,arm64}{,-musl} win32-x64; do [ -f "engine.$name.node" ]; done
+          [ -f engine.wasm ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: package
+          overwrite: true
           path: ${{ runner.temp }}/sass-rs-*.tgz
           retention-days: 30
           if-no-files-found: error
-      # Files for tests can lack a system, but no other.
-      - name: Check that it has all systems
-        if: ${{ !inputs.only }}
-        run: |
-          tar -xzf "$RUNNER_TEMP"/sass-rs-*.tgz -C "$RUNNER_TEMP" && cd "$RUNNER_TEMP/package" && ls -l engine.*
-          for name in darwin-{arm64,x64} linux-{x64,arm64}{,-musl} win32-x64; do [ -f "engine.$name.node" ]; done
-          [ -f engine.wasm ]
 
   test:
-    needs: [choose, pack]
-    if: ${{ !cancelled() && needs.pack.result != 'skipped' && needs.choose.outputs.tests != '[]' }}
+    needs: [plan, pack]
+    if: ${{ !cancelled() && needs.pack.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.choose.outputs.tests) }}
+        include: ${{ fromJSON(needs.plan.outputs.tests) }}
     name: test ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -240,11 +180,11 @@ jobs:
         with:
           node-version: ${{ matrix.engine && env.NEWEST_NODE || env.OLDEST_NODE }}
           architecture: ${{ matrix.processor }}
-      - name: Fetch what the checks need
+      - name: Install test dependencies
         if: ${{ !matrix.oldest }}
         run: parity/setup.sh
 
-      - name: With the oldest Node.js
+      - name: Test the oldest Node.js
         if: matrix.processor
         run: node package/test/installed.mjs packed/sass-rs-*.tgz ${{ matrix.wasm }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -252,38 +192,38 @@ jobs:
         with:
           node-version: ${{ env.NEWEST_NODE }}
           architecture: ${{ matrix.processor }}
-      - name: With the newest Node.js
+      - name: Test the newest Node.js
         if: ${{ !cancelled() && matrix.processor }}
         run: node package/test/installed.mjs packed/sass-rs-*.tgz ${{ matrix.wasm }}
 
-      - name: With the oldest Node.js, on an old Linux
+      - name: Test the oldest Node.js in Docker
         if: matrix.oldest
         run: 'package/test/in-linux.sh ${{ matrix.oldest }} "$PARITY_WORK" packed/sass-rs-*.tgz'
-      - name: With the newest Node.js, on Linux
+      - name: Test the newest Node.js in Docker
         if: ${{ !cancelled() && matrix.newest }}
         run: 'package/test/in-linux.sh ${{ matrix.newest }} "$PARITY_WORK" packed/sass-rs-*.tgz'
 
       - name: sass-spec, the fifteen projects, the tests and Clippy
         if: matrix.engine
         run: |
-          rustup toolchain install "$RUST" --profile minimal --component clippy
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy
           engine/gates/corpus.sh "$RUNNER_TEMP/corpus"
           engine/gates/all.sh "$RUNNER_TEMP/corpus"
       - name: Fifteen projects with the package
         if: ${{ !cancelled() && matrix.engine }}
         run: |
-          mkdir "$RUNNER_TEMP/installed" && npm install --silent --prefix "$RUNNER_TEMP/installed" "sass@file:$(echo "$PWD"/packed/sass-rs-*.tgz)"
+          mkdir -p "$RUNNER_TEMP/installed"
+          tarballs=("$PWD"/packed/sass-rs-*.tgz)
+          npm install --silent --prefix "$RUNNER_TEMP/installed" "sass@file:${tarballs[0]}"
           node package/test/projects.mjs "$PARITY_WORK/dart/node_modules/sass" "$RUNNER_TEMP/corpus" "$RUNNER_TEMP/installed/node_modules/sass"
 
   publish:
-    needs: [choose, pack, test]
-    # A run by hand can have a tag too, and must not publish.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.test.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      # npm trusts this workflow by its name, without a stored token.
       id-token: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -295,11 +235,13 @@ jobs:
           node-version: ${{ env.NEWEST_NODE }}
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      # The first version was published by hand and gets its tag after that. npm takes a file
-      # only with the `./`.
       - name: Publish the tested file
         env:
           VERSION: ${{ github.ref_name }}
         run: |
-          if npm view "sass-rs@${VERSION#v}" version | grep .; then echo "npm has it already"; exit 0; fi
-          npm publish ./packed/sass-rs-*.tgz --access public
+          version=${VERSION#v}
+          if npm view "sass-rs@$version" version | grep -Fx "$version"; then
+            echo "sass-rs@$version is already published"
+            exit 0
+          fi
+          npm publish "./packed/sass-rs-$version.tgz" --access public

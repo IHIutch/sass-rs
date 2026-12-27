@@ -1,6 +1,6 @@
 # How the package works
 
-For people who change it. [README.md](README.md) is for those who use it, and [RELEASING.md](../RELEASING.md) says how a version gets to npm.
+See the [README](../README.md) for usage and the [contributor guide](../CONTRIBUTING.md) for build and test instructions.
 
 | File | What it does |
 |---|---|
@@ -62,8 +62,10 @@ For people who change it. [README.md](README.md) is for those who use it, and [R
 
 ## Systems
 
-[The workflow](../.github/workflows/package.yml) builds all of it on GitHub, and checks the packed file on each system with the oldest and
-the newest Node.js. The addons stay in the cache of GitHub, so a run only builds again if [native](native), `build.sh` or the engine changed.
+The [package workflow](../.github/workflows/package.yml) collects the binaries from each build job into one npm tarball.
+The [test matrix](../.github/package-matrix.mjs) checks that tarball on each platform with the oldest and newest supported Node.js versions.
+Build jobs reuse cached binaries when the sources and build configuration match.
+
 If an addon doesn't load, the WebAssembly takes over. Nothing says so but `SASS_SHOW_ENGINE=1`. On Windows at most
 16 compiles run at the same time then, since each needs 10 to 20 MB. More of them wait.
 

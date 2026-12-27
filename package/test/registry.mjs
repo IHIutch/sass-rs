@@ -73,7 +73,7 @@ async function numbered(version) {
   await run(folder, 'tar', '-xzf', packed);
   const file = path.join(folder, 'package/package.json');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/"version": "[^"]*"/, `"version": "${version}"`));
-  await run(folder, 'npm', 'pack', './package', '--silent');
+  await run(folder, 'npm', 'pack', './package', '--ignore-scripts', '--silent');
   return path.join(folder, `sass-rs-${version}.tgz`);
 }
 const own = JSON.parse(await run(root, 'tar', '-xzOf', packed, 'package/package.json')).version;
