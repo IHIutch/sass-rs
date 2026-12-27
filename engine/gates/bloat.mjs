@@ -60,7 +60,7 @@ while (picked.length < Number(count) && all.length) {
 const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'bloat-'))
 process.on('exit', () => fs.rmSync(copy, { recursive: true, force: true }))
 process.on('SIGINT', () => process.exit(1))
-for (const name of ['src', 'tests', 'cases', 'harness', 'examples', 'Cargo.toml', 'Cargo.lock']) fs.cpSync(path.join(engine, name), path.join(copy, name), { recursive: true })
+for (const name of ['src', 'tests', 'cases', 'harness', 'examples', 'Cargo.toml', 'Cargo.lock', '../rust-toolchain.toml']) fs.cpSync(path.join(engine, name), path.join(copy, path.basename(name)), { recursive: true })
 
 // Writes the files with these changes. Returns where each of them is.
 function write(mutants) {
