@@ -19,7 +19,7 @@
 pub use crate::wasm::{Null, Part, Part as Either3};
 #[cfg(not(target_arch = "wasm32"))]
 use napi::bindgen_prelude::{Either3, Null};
-use new_engine::host::{Arguments, Color, ColorSpace, Number, Reference, Referent, Separator, Value};
+use sass_rs::host::{Arguments, Color, ColorSpace, Number, Reference, Referent, Separator, Value};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub type Part = Either3<f64, String, Null>;

@@ -11,6 +11,7 @@ import path from 'node:path';
 import {promisify} from 'node:util';
 
 const [tools, packed] = process.argv.slice(2).map(name => path.resolve(name));
+const dartSass = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../../dart-sass.json'), 'utf8')).version;
 const root = path.join(tools, 'registry');
 const port = 4873;
 const url = `http://localhost:${port}/`;
@@ -79,7 +80,7 @@ async function numbered(version) {
   return path.join(folder, `sass-rs-${version}.tgz`);
 }
 const own = JSON.parse(await run(root, 'tar', '-xzOf', packed, 'package/package.json')).version;
-for (const file of [packed, await numbered('1.109.0')]) await run(root, 'npm', 'publish', file, '--registry', url);
+for (const file of [packed, await numbered(dartSass)]) await run(root, 'npm', 'publish', file, '--registry', url);
 // npm must get back what it was given.
 const same = Buffer.from(await (await fetch(`${url}sass-rs/-/sass-rs-${own}.tgz`)).arrayBuffer()).equals(fs.readFileSync(packed));
 console.log(`${same ? 'ok   ' : 'WRONG'} the registry gives the packed file byte for byte`);
@@ -118,15 +119,15 @@ async function project(name, manager, sass, more) {
   return {...result, installed: `${installed.name} ${installed.version}`};
 }
 const override = {overrides: {vite: {sass: '$sass'}}};
-const first = await project('sass', 'npm', '1.109.0');
+const first = await project('sass', 'npm', dartSass);
 if (!first.css) throw new Error(first.refused);
 const ours = `npm:sass-rs@${own.startsWith('0.') ? `^${own}` : own}`;
-const full = 'npm:sass-rs@^1.109.0';
+const full = `npm:sass-rs@^${dartSass}`;
 const all = await Promise.all([
   project(`npm, ${own} without an override`, 'npm', ours).then(result => ({...result, isRefused: own.startsWith('0.')})),
   project(`npm, ${own} with the override`, 'npm', ours, override),
   ...['pnpm', 'yarn 1', 'yarn 4'].map(manager => project(`${manager}, ${own}`, manager, ours)),
-  ...Object.keys(managers).map(manager => project(`${manager}, 1.109.0`, manager, full)),
+  ...Object.keys(managers).map(manager => project(`${manager}, ${dartSass}`, manager, full)),
 ]);
 for (const {name, refused, css, installed, isRefused} of all) {
   const isRight = isRefused ? /ERESOLVE/.test(refused) : css === first.css && installed.startsWith('sass-rs ');

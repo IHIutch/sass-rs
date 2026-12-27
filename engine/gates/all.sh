@@ -4,11 +4,14 @@
 # They use a build that finds overflows too and is made much faster than the one
 # for timing.
 cd "$(dirname "$0")/.." || exit 1
-if [ ! -d target/expected-spec ]; then gates/spec.sh "" names > /dev/null && node gates/expected.mjs "$1" || exit 1; fi
+# What Dart Sass gives, again after ../dart-sass.json names another version.
+if ! cmp -s ../dart-sass.json target/expected-by.json; then
+  gates/spec.sh "" names > /dev/null && node gates/expected.mjs "$1" && cp ../dart-sass.json target/expected-by.json || exit 1
+fi
 gates/spec.sh > target/spec.log 2>&1; spec=$?
 cargo=$HOME/.cargo/bin/cargo
 "$cargo" clippy -q --all-targets --target-dir target/clippy -- -D warnings & clippy=$!
-"$cargo" test -q --profile spec -p new-engine --test engine & tests=$!
+"$cargo" test -q --profile spec -p sass-rs --test engine & tests=$!
 target/spec/compare projects --root target/expected; projects=$?
 wait $tests; tests=$?
 wait $clippy; clippy=$?

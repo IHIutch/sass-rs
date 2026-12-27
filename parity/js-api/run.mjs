@@ -21,7 +21,7 @@ const flag = name => {
 const [csv, only] = [flag('--csv'), flag('--file')];
 const failures = args.includes('--failures');
 const sassPackage = path.resolve(args.find(a => !a.startsWith('--')));
-const work = process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/grass-parity');
+const work = process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/sass-rs');
 const pinned = fs.realpathSync(path.join(work, 'sass-spec'));
 const definitions = path.join(work, 'sass');
 
@@ -84,7 +84,7 @@ const runNext = async () => {
 };
 await Promise.all(Array.from({length: 6}, runNext));
 
-// Tests that Dart Sass 1.109.0 has in each file. One that doesn't load reports
+// Tests that Dart Sass has in each file. One that doesn't load reports
 // none, so its tests are missing in the groups but count in the total.
 const known = JSON.parse(fs.readFileSync(path.join(here, 'tests.json'), 'utf8'));
 const groups = new Map();

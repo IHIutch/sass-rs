@@ -55,7 +55,7 @@ impl Job {
     }
 
     /// What is not as Dart Sass has it.
-    fn judge(&self, tree: &new_engine::FileTree) -> Option<String> {
+    fn judge(&self, tree: &sass_rs::FileTree) -> Option<String> {
         let mut input = Input { mode: Mode::Map, new: tree.clone(), ..Input::default() };
         self.enter(&mut input);
         let some = input.answer();
@@ -137,7 +137,7 @@ pub fn cost(root: &Path, filter: &str) {
             input.mode = mode;
             let count = || {
                 let before = usage().ri_instructions;
-                std::hint::black_box(input.compile("new").unwrap());
+                std::hint::black_box(input.compile().unwrap());
                 usage().ri_instructions - before
             };
             let mut counts: Vec<u64> = (0..12).map(|_| count()).collect();

@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use crate::projects::Job;
-use new_engine::{Edits, FileTree};
+use sass_rs::{Edits, FileTree};
 
 /// What a file is before and after an edit, or None if there is none.
 #[derive(Clone)]

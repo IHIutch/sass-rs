@@ -1,4 +1,4 @@
-# The Rust of the engine, its checks and the package. Grass has its own.
+# The Rust of the engine, its checks and the package.
 # Only gates/miri.sh takes another one, nightly.
 [toolchain]
 channel = "1.101.0"

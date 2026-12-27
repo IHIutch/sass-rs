@@ -1,6 +1,6 @@
 // Installs the packed package as npm does, and runs its checks with what it installed:
 //   node test/installed.mjs PACKAGE.tgz [--wasm] [CHECK...]
-// It needs what ../../../parity/setup.sh fetches, and works on all systems. `--wasm` takes
+// It needs what ../../parity/setup.sh fetches, and works on all systems. `--wasm` takes
 // the addons out first. A check that fails doesn't stop the others.
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -8,8 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 const here = import.meta.dirname;
-const parity = path.join(here, '../../../parity');
-const work = process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/grass-parity');
+const parity = path.join(here, '../../parity');
+const dartSass = JSON.parse(fs.readFileSync(path.join(here, '../../dart-sass.json'), 'utf8')).version;
+const work = process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/sass-rs');
 const sass = path.join(work, 'dart/node_modules/sass');
 const isWindows = process.platform === 'win32';
 const args = process.argv.slice(2);
@@ -80,7 +81,7 @@ const checks = {
   bin: async () => {
     const printed = await script(path.join(root, 'node_modules/.bin/sass'), ['--version']);
     const {name, version} = JSON.parse(fs.readFileSync(path.join(ours, 'package.json'), 'utf8'));
-    return {code: printed.trim() === `1.109.0 compiled with ${name} ${version}` ? 0 : 1, printed};
+    return {code: printed.trim() === `${dartSass} compiled with ${name} ${version}` ? 0 : 1, printed};
   },
   command: async () => {
     if (!isWindows) return node(command, ...program);

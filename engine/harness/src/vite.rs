@@ -2,8 +2,8 @@
 //! one that loads it and then in the load paths, and loads it with its syntax.
 //! It notes everything that it is asked.
 
-use new_engine::Edits;
-use new_engine::host::{Context, Importer, Loaded, Syntax};
+use sass_rs::Edits;
+use sass_rs::host::{Context, Importer, Loaded, Syntax};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

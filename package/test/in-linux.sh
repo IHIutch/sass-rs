@@ -6,10 +6,10 @@
 set -e
 image=$1 work=$2 packed=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
 shift 3
-cd "$(dirname "$0")/../../../.."
+cd "$(dirname "$0")/../.."
 docker run --rm ${PLATFORM:+--platform "$PLATFORM"} -v "$PWD:/src:ro" -v "$work:/work" -v "$packed:/packed/$(basename "$packed"):ro" \
   -e PARITY_WORK=/work "$image" sh -ec '
     # Alpine has neither.
     command -v git > /dev/null || apk add -q bash git
-    bash /src/diagnostics/parity/setup.sh > /dev/null
-    exec node /src/diagnostics/new-engine/package/test/installed.mjs "$@"' - "/packed/$(basename "$packed")" "$@"
+    bash /src/parity/setup.sh > /dev/null
+    exec node /src/package/test/installed.mjs "$@"' - "/packed/$(basename "$packed")" "$@"

@@ -11,8 +11,8 @@ mod values;
 mod wasm;
 
 use disk::Disk;
-use new_engine::host::{self, Context, Importer, Loaded, Reference, Syntax, Value};
-use new_engine::{Failure, FileTree, Kind, Message, Messages, Options, Output, Spot, Style, Work, compile, watch};
+use sass_rs::host::{self, Context, Importer, Loaded, Reference, Syntax, Value};
+use sass_rs::{Failure, FileTree, Kind, Message, Messages, Options, Output, Spot, Style, Work, compile, watch};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -310,7 +310,7 @@ impl Remote<'_> {
 
 impl Importer for Remote<'_> {
     fn canonicalize(&self, url: &str, context: &Context) -> Answered<Option<String>> {
-        let found = self.find(url, context)?.map(|found| new_engine::usual_url(&found));
+        let found = self.find(url, context)?.map(|found| sass_rs::usual_url(&found));
         found.iter().for_each(|found| self.name(url, context.from_import, found));
         Ok(found)
     }
@@ -379,7 +379,7 @@ fn syntax_of(path: &Path) -> Syntax {
 }
 
 fn place(message: &Message) -> Option<Place> {
-    let point = |at: new_engine::Point| {
+    let point = |at: sass_rs::Point| {
         let [offset, line, column] = [at.offset, at.line, at.column].map(|n| n as u32);
         Point { offset, line, column }
     };
@@ -455,10 +455,10 @@ fn not_text(path: &Path) -> Message {
     let line = before.rfind('\n').map_or(0, |end| end + 1);
     let width = |text: &str| text.encode_utf16().count();
     let [offset, column] = [width(before), width(&before[line..])];
-    let at = new_engine::Point { offset, line: before.matches('\n').count(), column };
+    let at = sass_rs::Point { offset, line: before.matches('\n').count(), column };
     let (url, member) = (Some(disk::url_of(path)), "root stylesheet".to_owned());
     let context = text[line..].split_inclusive('\n').next().unwrap_or_default().to_owned();
-    let calls = vec![new_engine::Call { url: url.clone(), line: at.line + 1, column: column + 1, member }];
+    let calls = vec![sass_rs::Call { url: url.clone(), line: at.line + 1, column: column + 1, member }];
     let spots = vec![Spot { url, start: at, end: at, text: String::new(), context, label: None }];
     Message { kind: Kind::Error, message: disk::NOT_TEXT.to_owned(), spots, calls }
 }
@@ -522,7 +522,7 @@ fn run(mut settings: Settings, line: Box<dyn Line>, keep: bool) {
     let path = file.as_ref().map(|file| disk.canonical(file));
     settings.url = match &path {
         Some(path) => disk::url_of(path),
-        None => new_engine::usual_url(&settings.url),
+        None => sass_rs::usual_url(&settings.url),
     };
     let texts = settings.include_sources.then(Default::default);
     let entry = RefCell::new((String::new(), Syntax::Scss));

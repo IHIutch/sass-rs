@@ -1,7 +1,7 @@
 // Compiles the fifteen projects with `compile()` and `loadPaths`, with Dart Sass
 // and with this package, and compares all of the result and what they print:
 //   node test/projects.mjs DIRECTORY_OF_SASS CORPUS [PACKAGE]
-// `../../gates/corpus.sh` fetches the projects.
+// `../../engine/gates/corpus.sh` fetches the projects.
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
@@ -13,7 +13,7 @@ const here = name => fileURLToPath(new URL(name, import.meta.url));
 function one([directory, entry, load]) {
   const sass = createRequire(import.meta.url)(directory);
   // Two of them have no entry that is Sass as it is.
-  const own = here(`../../gates/entries/${path.basename(process.cwd())}.scss`);
+  const own = here(`../../engine/gates/entries/${path.basename(process.cwd())}.scss`);
   const all = {};
   for (const style of ['expanded', 'compressed']) {
     const options = {loadPaths: [load], sourceMap: true, sourceMapIncludeSources: true, style};
@@ -25,7 +25,7 @@ function one([directory, entry, load]) {
 }
 
 function compare([sass, corpus, installed = here('..')]) {
-  const lines = fs.readFileSync(here('../../gates/projects.txt'), 'utf8').split('\n');
+  const lines = fs.readFileSync(here('../../engine/gates/projects.txt'), 'utf8').split('\n');
   for (const line of lines.filter(line => /^\S/.test(line))) {
     const [name, folder, entry, load] = line.split(' ');
     const [theirs, ours] = [sass, installed].map(directory => {

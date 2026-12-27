@@ -28,7 +28,7 @@ bin=$(ls "$("$HOME/.cargo/bin/rustc" --print sysroot)"/lib/rustlib/*/bin/llvm-pr
   { echo "needs \`rustup component add llvm-tools\` in this folder"; exit 1; }
 bin=$(dirname "$bin")
 {
-  "$cargo" build -q --release -p new-engine --example compile && strip -o $out/engine target/release/examples/compile &&
+  "$cargo" build -q --release -p sass-rs --example compile && strip -o $out/engine target/release/examples/compile &&
     echo "stripped program: $(stat -f %z $out/engine) bytes"
 } &
 (

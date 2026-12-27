@@ -1,8 +1,8 @@
 //! What the engine must refuse, and small checks of what it does itself.
 //! Whole projects and sass-spec are compared by the scripts in `gates/`.
 
-use new_engine::host::{Color, ColorSpace, Context, Importer, Loaded, Number, Separator, Syntax, Value};
-use new_engine::{Edits, FileTree, Kind, Message, Messages, Options, Point, Style, compile};
+use sass_rs::host::{Color, ColorSpace, Context, Importer, Loaded, Number, Separator, Syntax, Value};
+use sass_rs::{Edits, FileTree, Kind, Message, Messages, Options, Point, Style, compile};
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
@@ -518,7 +518,7 @@ fn finds_the_variable_in_sight() {
     assert_eq!(css(source), "a {\n  b: 6;\n  b: 3;\n}\n");
 }
 
-/// Row A of plan 010: variables that may or may not exist.
+/// Variables that may or may not exist.
 #[test]
 fn finds_variables_that_may_not_exist() {
     gives(&[
@@ -1124,7 +1124,7 @@ fn passes_any_value_to_the_host_and_back() {
         let mut tree = FileTree::default();
         let start = "@use 'sass:list'; @use 'sass:math'; @use 'sass:meta';\n";
         tree.insert("/a.scss".to_owned(), format!("{start}{source}").into_bytes());
-        let functions: &[(&str, &dyn new_engine::host::Function)] = &[
+        let functions: &[(&str, &dyn sass_rs::host::Function)] = &[
             ("same($value)", &same),
             ("same-rest($values...)", &known),
             ("read($values...)", &read),
@@ -1421,7 +1421,7 @@ fn session(
 ) -> Vec<(Option<&'static str>, usize)> {
     let style = Style { ascii: true, directory: "/".to_owned(), ..Style::default() };
     let options = &Options { messages: Messages::Some, style, ..*options };
-    let show = |result: Result<new_engine::Output, new_engine::Failure>| match result {
+    let show = |result: Result<sass_rs::Output, sass_rs::Failure>| match result {
         Ok(o) => (o.css, o.messages, o.map.map(|m| (m.sources, m.mappings)), o.loaded, host.asked.take()),
         Err(e) => (shown(&e.error), e.messages, None, Arc::default(), host.asked.take()),
     };
@@ -1441,7 +1441,7 @@ fn session(
     }
     let mut done = Vec::new();
     host.start(0);
-    new_engine::watch(&tree, entry, options, &mut |result, work| {
+    sass_rs::watch(&tree, entry, options, &mut |result, work| {
         let (now, result) = (done.len(), show(result));
         let edit =
             || edits[now.max(1) - 1].iter().map(|(path, text)| (path, text.as_deref().map(String::from_utf8_lossy)));
@@ -2196,7 +2196,7 @@ fn takes_the_entry_from_an_importer() {
         let host = Shelf { entries: &entries, now: Cell::new(0), entry, asked: RefCell::default() };
         let options = Options { entry: Some(&host), messages: Messages::Some, source_map: true, ..Options::default() };
         let tree = FileTree::default();
-        new_engine::watch(&tree, entry, &options, &mut |result, work| {
+        sass_rs::watch(&tree, entry, &options, &mut |result, work| {
             let now = host.now.get();
             let (output, asked) = (result.map_err(|e| shown(&e.error)).unwrap(), host.asked.take());
             let whole = compile(&tree, entry, &options).map_err(|e| shown(&e.error)).unwrap();
@@ -2274,7 +2274,7 @@ fn asks_importers_as_often_as_dart_sass() {
             let [first, second, entry] = [half(0, &first[..]), half(1, &second), half(2, &main)];
             let options = Options { entry: Some(&entry), importers: &[&first, &second], ..Options::default() };
             let mut times = 0;
-            new_engine::watch(&tree, "x:main", &options, &mut |result, _| {
+            sass_rs::watch(&tree, "x:main", &options, &mut |result, _| {
                 assert_eq!(result.is_err(), fails);
                 assert_eq!(asked.take().join("; "), format!("2 load x:main; {expected}"));
                 times += 1;
@@ -2290,7 +2290,7 @@ fn finds_files_next_to_an_entry_with_dots_in_its_path() {
     let mut tree = FileTree::default();
     tree.insert("/x/../d/a.scss".to_owned(), b"@use 'b';".to_vec());
     tree.insert("/d/_b.scss".to_owned(), b"b { c: d; }".to_vec());
-    for functions in [&[][..], &[("f()", &function as &dyn new_engine::host::Function)]] {
+    for functions in [&[][..], &[("f()", &function as &dyn sass_rs::host::Function)]] {
         let options = Options { functions, ..Options::default() };
         assert!(compile(&tree, "/x/../d/a.scss", &options).is_ok());
     }

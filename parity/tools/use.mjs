@@ -20,7 +20,8 @@ import * as project from './project.mjs';
 const hasFunctions = process.argv.includes('--functions');
 const {edits, start} = hasFunctions ? project.withFunctions : project;
 const {vite, write} = project;
-const work = fs.realpathSync(process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/grass-parity'));
+const dartSass = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../../dart-sass.json'), 'utf8')).version;
+const work = fs.realpathSync(process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/sass-rs'));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const median = all => all.toSorted((a, b) => a - b)[all.length >> 1];
 
@@ -32,7 +33,7 @@ async function install(name, port) {
   fs.cpSync(path.join(work, 'vite'), root, {recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE});
   const file = path.join(root, 'package.json');
   const all = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const [key, value] = name.endsWith('.tgz') ? ['sass', `file:${path.resolve(name)}`] : [name, '1.109.0'];
+  const [key, value] = name.endsWith('.tgz') ? ['sass', `file:${path.resolve(name)}`] : [name, dartSass];
   // Vite asks for `sass` ^1.70.0, and npm refuses our 0.1.0 without this.
   const overrides = {vite: {sass: '$sass'}};
   const files = {...start, ...vite(port, false)};

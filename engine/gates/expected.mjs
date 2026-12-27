@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
+const {version} = createRequire(import.meta.url)('../../dart-sass.json');
 const here = name => fileURLToPath(new URL(name, import.meta.url));
 const read = name => fs.readFileSync(here(name), 'utf8');
 const out = here('../target/expected');
@@ -115,7 +116,7 @@ if (process.send && process.argv[2] === 'spec') {
   });
 } else {
   fs.rmSync(out, {recursive: true, force: true});
-  const directory = execSync(`npx -y -p sass@1.109.0 -c 'dirname "$(realpath "$(which sass)")"' 2> /dev/null`, {encoding: 'utf8'}).trim();
+  const directory = execSync(`npx -y -p sass@${version} -c 'dirname "$(realpath "$(which sass)")"' 2> /dev/null`, {encoding: 'utf8'}).trim();
   const list = jobs(process.argv[2]);
   const known = name => list.some(job => job.name.startsWith(name + ','));
   const lost = read('edits.txt').split('\n').map(line => line.split(' |')[0]).find(name => name && !known(name));

@@ -156,7 +156,7 @@ fn differs(input: &Input, root: &Path, case: &Path, exact: &HashMap<PathBuf, [St
 pub fn unpack(root: &Path, to: &Path) {
     let mut input = Input::default();
     let cases = Cases::collect(root, &mut input);
-    for (path, text) in &input.grass.files {
+    for (path, text) in &input.files {
         let path = to.join(path.strip_prefix(root).unwrap());
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();

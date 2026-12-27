@@ -64,7 +64,7 @@ pub fn run(root: &Path, seconds: usize, seed: u64) -> bool {
     let entries: Vec<_> = cases.all.into_iter().map(|c| c.path).collect();
     let mut inputs = vec![(spec, entries)];
     for input in projects::inputs(&root.join("expected")) {
-        let mut files: Vec<_> = input.grass.files.keys().cloned().collect();
+        let mut files: Vec<_> = input.files.keys().cloned().collect();
         files.sort();
         inputs.push((input, files));
     }
@@ -85,7 +85,7 @@ pub fn run(root: &Path, seconds: usize, seed: u64) -> bool {
                     let (from, files) = &inputs[which];
                     let path = &files[random.below(files.len())];
                     let name = path.to_str().unwrap();
-                    let text = damage(&from.grass.files[path], &mut random);
+                    let text = damage(&from.files[path], &mut random);
                     if text.windows(6).any(|w| w == b"@while") {
                         // Damage can make it endless, in Dart Sass too.
                         continue;
@@ -102,7 +102,7 @@ pub fn run(root: &Path, seconds: usize, seed: u64) -> bool {
                         ..Input::default()
                     };
                     let result = caught(|| input.answer());
-                    input.new.insert(name.to_owned(), from.grass.files[path].clone());
+                    input.new.insert(name.to_owned(), from.files[path].clone());
                     trees[which] = input.new;
                     let (_, text) = current.lock().unwrap()[worker].take().unwrap();
                     count.fetch_add(1, Relaxed);

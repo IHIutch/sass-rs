@@ -17,8 +17,8 @@ use crate::{
     crash::{Random, caught, note_places},
     rebuild::same,
 };
-use new_engine::host::{Context, Importer, Loaded, Syntax};
-use new_engine::{Edits, Failure, FileTree, Message, Messages, Options, Output, Style, Work};
+use sass_rs::host::{Context, Importer, Loaded, Syntax};
+use sass_rs::{Edits, Failure, FileTree, Message, Messages, Options, Output, Style, Work};
 
 const ENTRY: &str = "/a.scss";
 
@@ -304,9 +304,9 @@ impl Session {
         let mut wrong = None;
         let mut texts = start(&self.states[0]);
         let result = caught(|| {
-            new_engine::watch(&tree(&texts), entry, &options, &mut |rebuilt, work| {
+            sass_rs::watch(&tree(&texts), entry, &options, &mut |rebuilt, work| {
                 let asked = disk.asked.take();
-                let whole = new_engine::compile(&tree(&texts), entry, &options);
+                let whole = sass_rs::compile(&tree(&texts), entry, &options);
                 let should_ask = disk.asked.take();
                 let questions = if asked == should_ask { Ok(()) } else { Err("questions") };
                 if let Err(what) = same(&rebuilt, &whole).and(questions) {

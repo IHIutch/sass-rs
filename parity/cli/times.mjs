@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const work = process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/grass-parity');
+const work = process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/sass-rs');
 const inWork = name => path.join(work, 'dart/node_modules', name);
 const given = process.argv.slice(2).map(file => path.resolve(file));
 const programs = given.length > 0 ? given : [inWork('sass/sass.js'), inWork('sass-embedded/dist/bin/sass.js')];

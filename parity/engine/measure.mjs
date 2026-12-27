@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
-const work = fs.realpathSync(process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/grass-parity'));
+const work = fs.realpathSync(process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/sass-rs'));
 const scss = path.join(work, 'vite/node_modules/bootstrap/scss');
 const median = all => all.toSorted((a, b) => a - b)[all.length >> 1];
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -181,7 +181,7 @@ const only = process.argv.includes('--memory') ? 'memory' : '';
 const named = process.argv.slice(2).filter(name => name !== '--memory');
 const folders = named.length > 0
   ? named.map(name => path.resolve(name))
-  : [fileURLToPath(new URL('../../new-engine/package', import.meta.url)), ...['sass-embedded', 'sass'].map(name => path.join(work, 'dart/node_modules', name))];
+  : [fileURLToPath(new URL('../../package', import.meta.url)), ...['sass-embedded', 'sass'].map(name => path.join(work, 'dart/node_modules', name))];
 console.log(`| | ${folders.map(name => path.basename(name)).join(' | ')} |\n|---|${folders.map(() => '---:|').join('')}`);
 for (const name of Object.keys(parts).filter(name => name.startsWith(only))) {
   const row = folders.map(folder => {

@@ -28,7 +28,7 @@ async function install(name, port) {
   fs.cpSync(path.join(here, 'project'), root, {recursive: true});
   for (const file of ['cases.mjs', 'times.mjs']) fs.copyFileSync(path.join(here, file), path.join(root, file));
   fs.writeFileSync(path.join(root, 'files.json'), files);
-  const dependencies = {sass: name === 'sass' ? '1.109.0' : `file:${packed}`};
+  const dependencies = {sass: name === 'sass' ? createRequire(import.meta.url)('../../../dart-sass.json').version : `file:${packed}`};
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({private: true, type: 'module', dependencies}));
   await promisify(execFile)('npm', ['install', '--prefer-offline', '--no-audit', '--no-fund', '--silent'], {cwd: root});
   return {name, root, port};

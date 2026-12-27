@@ -1,15 +1,14 @@
-//! Runs the new engine for the scripts in `gates/`, and times it against Grass
-//! in one process: same allocator, files preloaded in memory, one fresh compile
-//! per call. Grass only shows how fast the engine is. It follows an earlier
-//! version of Dart Sass, so its output may differ.
+//! Runs the engine for the scripts in `gates/`, and times it: files preloaded in
+//! memory, one fresh compile per call.
 //!
 //! compare <mode> --root DIR --entry FILE [options]
 //!
 //! Modes:
-//!   css    print one engine's CSS (--a), and its messages to stderr
-//!   time   alternate the engines; report median, p95 and instructions
-//!   peak   peak memory of one compile in a fresh process (--a)
-//!   loop   compile for some seconds (--rounds) with one engine, for a profiler
+//!   css    print the CSS, and the messages to stderr
+//!   time   report median, p95 and instructions
+//!   cold   the time of a compile in a fresh process and after pauses
+//!   peak   peak memory of one compile in a fresh process
+//!   loop   compile for some seconds (--rounds), for a profiler
 //!   spec, unpack, projects, cost, rebuild, crash, chained
 //!          see spec/mod.rs, projects.rs, rebuild.rs, crash.rs and chained.rs
 //!
@@ -32,33 +31,13 @@ mod spec;
 mod vite;
 
 use std::{
-    cell::RefCell,
-    collections::{HashMap, HashSet},
-    io,
+    collections::HashMap,
     path::{Component, Path, PathBuf},
     time::Instant,
 };
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
-
-#[derive(Debug, Default)]
-struct MemFs {
-    files: HashMap<PathBuf, Vec<u8>>,
-    dirs: HashSet<PathBuf>,
-}
-
-impl grass_compiler::Fs for MemFs {
-    fn is_dir(&self, path: &Path) -> bool {
-        self.dirs.contains(path)
-    }
-    fn is_file(&self, path: &Path) -> bool {
-        self.files.contains_key(path)
-    }
-    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        self.files.get(path).cloned().ok_or_else(|| io::ErrorKind::NotFound.into())
-    }
-}
 
 /// What macOS has counted for this process so far.
 #[cfg(target_os = "macos")]
@@ -129,24 +108,13 @@ struct Answer {
     map: String,
 }
 
-/// Keeps what Grass has to say.
-#[derive(Debug, Default)]
-struct Collector(RefCell<Vec<(grass_compiler::codemap::SpanLoc, String)>>);
-
-impl grass_compiler::Logger for Collector {
-    fn debug(&self, location: grass_compiler::codemap::SpanLoc, message: &str) {
-        self.0.borrow_mut().push((location, message.to_owned()));
-    }
-    fn warn(&self, location: grass_compiler::codemap::SpanLoc, message: &str) {
-        self.debug(location, message);
-    }
-}
-
 #[derive(Default)]
 struct Input {
     mode: Mode,
-    grass: MemFs,
-    new: new_engine::FileTree,
+    /// All files as they are on the disk.
+    files: HashMap<PathBuf, Vec<u8>>,
+    /// What the engine gets, which can have changes.
+    new: sass_rs::FileTree,
     entry: String,
     load_paths: Vec<String>,
     directory: String,
@@ -154,38 +122,24 @@ struct Input {
 }
 
 impl Input {
-    /// The CSS of an engine. The map stays as the engine gives it.
-    fn compile(&self, engine: &str) -> Result<String, String> {
-        if engine == "new" {
-            return self.with_options(new_engine::compile).map(|output| output.css).map_err(|e| e.error.message);
-        }
-        let logger = Collector::default();
-        let mut options = grass_compiler::Options::default().fs(&self.grass).source_map(self.mode == Mode::Map);
-        options = if self.mode == Mode::Quiet { options.quiet(true) } else { options.logger(&logger) };
-        for path in &self.load_paths {
-            options = options.load_path(path);
-        }
-        if self.compressed {
-            options = options.style(grass_compiler::OutputStyle::Compressed);
-        }
-        let (css, _map) =
-            grass_compiler::from_path_with_source_map(&self.entry, &options).map_err(|e| e.to_string())?;
-        Ok(css)
+    /// The CSS. The map stays as the engine gives it.
+    fn compile(&self) -> Result<String, String> {
+        self.with_options(sass_rs::compile).map(|output| output.css).map_err(|e| e.error.message)
     }
 
     /// Hands the files, the entry and the options to `f`.
-    fn with_options<T>(&self, f: impl FnOnce(&new_engine::FileTree, &str, &new_engine::Options) -> T) -> T {
+    fn with_options<T>(&self, f: impl FnOnce(&sass_rs::FileTree, &str, &sass_rs::Options) -> T) -> T {
         f(&self.new, &self.entry, &self.options(Path::new(&self.directory), self.mode, self.compressed))
     }
 
-    fn options(&self, directory: &Path, mode: Mode, compressed: bool) -> new_engine::Options<'_> {
-        new_engine::Options {
+    fn options(&self, directory: &Path, mode: Mode, compressed: bool) -> sass_rs::Options<'_> {
+        sass_rs::Options {
             load_paths: &self.load_paths,
-            style: new_engine::Style { ascii: true, color: false, directory: directory.to_str().unwrap().to_owned() },
+            style: sass_rs::Style { ascii: true, color: false, directory: directory.to_str().unwrap().to_owned() },
             messages: match mode {
-                Mode::Quiet => new_engine::Messages::None,
-                Mode::Messages | Mode::Map => new_engine::Messages::Some,
-                Mode::Verbose => new_engine::Messages::All,
+                Mode::Quiet => sass_rs::Messages::None,
+                Mode::Messages | Mode::Map => sass_rs::Messages::Some,
+                Mode::Verbose => sass_rs::Messages::All,
             },
             source_map: mode == Mode::Map,
             compressed,
@@ -204,8 +158,8 @@ impl Input {
     fn answer_as(&self, entry: &Path, directory: &Path, mode: Mode, compressed: bool) -> Answer {
         let options = self.options(directory, mode, compressed);
         let texts =
-            |messages: Vec<new_engine::Message>| messages.iter().map(|m| m.text(&options.style)).collect::<Vec<_>>();
-        match new_engine::compile(&self.new, entry.to_str().unwrap(), &options) {
+            |messages: Vec<sass_rs::Message>| messages.iter().map(|m| m.text(&options.style)).collect::<Vec<_>>();
+        match sass_rs::compile(&self.new, entry.to_str().unwrap(), &options) {
             Ok(output) => {
                 let map = output
                     .map
@@ -213,7 +167,7 @@ impl Input {
                 Answer { css: Ok(output.css), messages: texts(output.messages), map: map.unwrap_or_default() }
             }
             Err(e) => {
-                let refused = if e.error.kind == new_engine::Kind::Unsupported { "unsupported: " } else { "" };
+                let refused = if e.error.kind == sass_rs::Kind::Unsupported { "unsupported: " } else { "" };
                 let error = format!("{refused}{}", e.error.text(&options.style));
                 Answer { css: Err(error), messages: texts(e.messages), map: String::new() }
             }
@@ -224,7 +178,6 @@ impl Input {
     fn load(&mut self, root: &Path) {
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
-            self.grass.dirs.insert(dir.clone());
             for entry in std::fs::read_dir(&dir).unwrap() {
                 let path = entry.unwrap().path();
                 let name = path.file_name().unwrap().to_string_lossy().into_owned();
@@ -241,7 +194,7 @@ impl Input {
 
     fn add(&mut self, path: &Path, bytes: Vec<u8>) {
         self.new.insert(path.to_str().unwrap().to_owned(), bytes.clone());
-        self.grass.files.insert(path.to_path_buf(), bytes);
+        self.files.insert(path.to_path_buf(), bytes);
     }
 }
 
@@ -273,7 +226,7 @@ fn first_difference(a: &str, b: &str) -> String {
 fn main() {
     let mut args = std::env::args().skip(1);
     let what = args.next().expect("mode");
-    let (mut a, mut rounds) = ("new".to_owned(), 60usize);
+    let (mut a, mut rounds) = (String::new(), 60usize);
     let (mut root, mut entry, mut job) = (None, String::new(), None);
     let (mut edit, mut importer) = (String::new(), false);
     let mut input = Input::default();
@@ -339,7 +292,7 @@ fn main() {
             match answer.css {
                 Ok(css) => print!("{css}"),
                 Err(e) => {
-                    eprintln!("{a}: {e}");
+                    eprintln!("{e}");
                     std::process::exit(1);
                 }
             }
@@ -352,7 +305,7 @@ fn main() {
                 for _ in 0..rounds {
                     std::thread::sleep(std::time::Duration::from_millis(wait));
                     let (before, faults, start) = (usage(), page_faults(), Instant::now());
-                    let result = std::hint::black_box(input.compile(&a).unwrap());
+                    let result = std::hint::black_box(input.compile().unwrap());
                     let time = start.elapsed().as_secs_f64() * 1e3;
                     let after = usage();
                     let mega = |a: u64, b: u64| (a - b) as f64 / 1e6;
@@ -374,48 +327,34 @@ fn main() {
         }
         "peak" => {
             let before = usage().ri_lifetime_max_phys_footprint;
-            input.compile(&a).unwrap();
+            input.compile().unwrap();
             let grew = usage().ri_lifetime_max_phys_footprint - before;
-            println!("{a}: peak footprint grew {:.2} MiB", grew as f64 / 1048576.0);
+            println!("peak footprint grew {:.2} MiB", grew as f64 / 1048576.0);
         }
         "loop" => {
             let start = Instant::now();
             while start.elapsed().as_secs_f64() < rounds as f64 {
-                std::hint::black_box(input.compile(&a).unwrap());
+                std::hint::black_box(input.compile().unwrap());
             }
         }
         "time" => {
-            const ENGINES: [&str; 2] = ["grass", "new"];
             const WARMUPS: usize = 6;
-            let (mut times, mut counts) = ([vec![], vec![]], [vec![], vec![]]);
-            let mut css = [String::new(), String::new()];
+            let (mut times, mut counts) = (vec![], vec![]);
             for round in 0..WARMUPS + rounds {
-                for step in 0..2 {
-                    let i = (round + step) % 2;
-                    let before = usage().ri_instructions;
-                    let start = Instant::now();
-                    let result = std::hint::black_box(input.compile(ENGINES[i]));
-                    let time = start.elapsed().as_secs_f64() * 1e3;
-                    let count = (usage().ri_instructions - before) as f64 / 1e6;
-                    css[i] = result.unwrap_or_else(|e| panic!("{}: {e}", ENGINES[i]));
-                    if round >= WARMUPS {
-                        times[i].push(time);
-                        counts[i].push(count);
-                    }
+                let (before, start) = (usage().ri_instructions, Instant::now());
+                let result = std::hint::black_box(input.compile());
+                let time = start.elapsed().as_secs_f64() * 1e3;
+                let count = (usage().ri_instructions - before) as f64 / 1e6;
+                result.unwrap();
+                if round >= WARMUPS {
+                    times.push(time);
+                    counts.push(count);
                 }
             }
-            for i in 0..2 {
-                times[i].sort_by(f64::total_cmp);
-                counts[i].sort_by(f64::total_cmp);
-                println!(
-                    "{:<6} median {:8.3} ms  p95 {:8.3} ms  {:9.3} M instructions",
-                    ENGINES[i],
-                    times[i][rounds / 2],
-                    times[i][rounds * 95 / 100],
-                    counts[i][rounds / 2]
-                );
-            }
-            println!("output {}", if css[0] == css[1] { "same" } else { "DIFFERENT" });
+            times.sort_by(f64::total_cmp);
+            counts.sort_by(f64::total_cmp);
+            let (time, p95, count) = (times[rounds / 2], times[rounds * 95 / 100], counts[rounds / 2]);
+            println!("median {time:8.3} ms  p95 {p95:8.3} ms  {count:9.3} M instructions");
         }
         _ => panic!("unknown mode {what}"),
     }

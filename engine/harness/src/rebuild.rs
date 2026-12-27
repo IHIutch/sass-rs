@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use crate::{Input, Mode, edits, projects, usage, vite::Vite};
 use edits::Edit;
-use new_engine::{Edits, Failure, FileTree, Options, Output, Work};
+use sass_rs::{Edits, Failure, FileTree, Options, Output, Work};
 
 /// A project that is compiled again and again.
 struct Project<'p> {
@@ -20,13 +20,13 @@ struct Project<'p> {
 impl Project<'_> {
     fn with<T>(input: &Input, importer: bool, f: impl FnOnce(Project) -> T) -> T {
         input.with_options(|tree, entry, options| {
-            let vite = Vite::new(&input.grass.files, &input.load_paths);
+            let vite = Vite::new(&input.files, &input.load_paths);
             let options = Options { style: options.style.clone(), ..*options };
             if !importer {
                 return f(Project { tree: tree.clone(), entry, options, importer: None });
             }
             let mut tree = FileTree::default();
-            tree.insert(entry.to_owned(), input.grass.files[std::path::Path::new(entry)].clone());
+            tree.insert(entry.to_owned(), input.files[std::path::Path::new(entry)].clone());
             let options = Options { importers: &[&vite], ..options };
             f(Project { tree, entry, options, importer: Some(&vite) })
         })
@@ -50,12 +50,12 @@ impl Project<'_> {
     fn compile(&self, edits: Edits) -> Result<Output, Failure> {
         let mut tree = self.tree.clone();
         edits::apply(&mut tree, self.start(edits));
-        new_engine::compile(&tree, self.entry, &self.options)
+        sass_rs::compile(&tree, self.entry, &self.options)
     }
 
     fn watch(&self, next: &mut dyn FnMut(Result<Output, Failure>, Work) -> Option<Edits>) {
         self.start(Edits::new());
-        new_engine::watch(&self.tree, self.entry, &self.options, &mut |result, work| {
+        sass_rs::watch(&self.tree, self.entry, &self.options, &mut |result, work| {
             next(result, work).map(|edits| self.start(edits))
         });
     }
@@ -137,7 +137,7 @@ pub fn time(root: &std::path::Path, filter: &str, mode: Mode, importer: bool, ro
                 wait();
                 project.start(Edits::new());
                 let start = Instant::now();
-                std::hint::black_box(new_engine::compile(&project.tree, project.entry, &project.options).is_ok());
+                std::hint::black_box(sass_rs::compile(&project.tree, project.entry, &project.options).is_ok());
                 whole.push(since(start));
                 wait();
                 let start = Instant::now();
@@ -202,7 +202,7 @@ pub fn long(root: &std::path::Path, filter: &str, kind: &str, mode: Mode, rounds
         input.with_options(|tree, entry, options| {
             let empty = usage().ri_phys_footprint;
             let (mut times, mut whole, mut round, mut start) = (Vec::new(), 0, 0, Instant::now());
-            new_engine::watch(tree, entry, options, &mut |result, work| {
+            sass_rs::watch(tree, entry, options, &mut |result, work| {
                 times.push(start.elapsed().as_secs_f64() * 1e3);
                 whole += usize::from(work.whole.is_some());
                 drop(result);
@@ -277,7 +277,7 @@ fn check(input: &Input, project: &Project, session: usize) -> Found {
     let loads = Project::with(input, true, |project| (project.compile(Edits::new()), project.asked().0).1);
     let loads: HashSet<&str> = loads.iter().filter_map(|asked| asked.strip_prefix("load file://")).collect();
     let is_used = |path: &str| path == project.entry || loads.contains(path);
-    let mut files: Vec<_> = input.grass.files.iter().map(|(path, text)| (path.to_str().unwrap(), &text[..])).collect();
+    let mut files: Vec<_> = input.files.iter().map(|(path, text)| (path.to_str().unwrap(), &text[..])).collect();
     files.sort();
     let mine = files.into_iter().skip(session).step_by(SESSIONS);
     let used = mine.filter(|(path, _)| is_used(path));
@@ -285,7 +285,7 @@ fn check(input: &Input, project: &Project, session: usize) -> Found {
     let whole = |edits: Edits| (project.compile(edits), project.asked().0);
     let original = whole(Edits::new());
     let mut found = Found { edits: edits.len(), ..Found::default() };
-    if session == 0 && same(&original.0, &input.with_options(new_engine::compile)).is_err() {
+    if session == 0 && same(&original.0, &input.with_options(sass_rs::compile)).is_err() {
         found.wrong += "  the importer gives something else\n";
     }
     // Even ones have the files as they are, odd ones an edit.

@@ -1,4 +1,4 @@
-// Writes what Dart Sass 1.109.0 answers into the archives of `cases/`: the
+// Writes what Dart Sass answers into the archives of `cases/`: the
 // CSS or the error of every stylesheet named input.scss, input.sass or
 // input.css, and what it warns about. The other files are there to be loaded.
 // The CSS is compressed if the name of the directory ends with that. A file
@@ -12,9 +12,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const {version} = createRequire(import.meta.url)('../../dart-sass.json');
 const folder = fileURLToPath(new URL('../cases', import.meta.url));
 const archives = process.argv.length > 2 ? process.argv.slice(2).map(name => path.resolve(name)) : fs.readdirSync(folder).map(name => path.join(folder, name));
-const directory = execSync(`npx -y -p sass@1.109.0 -c 'dirname "$(realpath "$(which sass)")"' 2> /dev/null`, {encoding: 'utf8'}).trim();
+const directory = execSync(`npx -y -p sass@${version} -c 'dirname "$(realpath "$(which sass)")"' 2> /dev/null`, {encoding: 'utf8'}).trim();
 const sass = createRequire(import.meta.url)(directory);
 const temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cases-')));
 let said = '';

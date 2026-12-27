@@ -4,10 +4,10 @@
 # "all" also lists the cases that are not wrong, "names" only prints the name
 # of each case, and "update" stores which cases pass. Fails on anything wrong,
 # or if a case of gates/spec-passing.txt no longer passes.
-# It uses the sass-spec of Dart Sass 1.109.0, and fetches it if it is missing.
+# It uses the sass-spec that ../dart-sass.json names, and fetches it if it is missing.
 cd "$(dirname "$0")/.." || exit 1
-version=bcf90e2b5364d07ec9e1d92546b2d04df6031133
-if [ ! -d target/sass-spec ]; then
+version=$(node -p 'require("../dart-sass.json")["sass-spec"]') || exit 1
+if [ "$(git -C target/sass-spec rev-parse HEAD 2> /dev/null)" != "$version" ]; then
   mkdir -p target/sass-spec && git -C target/sass-spec init -q &&
     git -C target/sass-spec fetch -q --depth 1 https://github.com/sass/sass-spec.git $version &&
     git -C target/sass-spec checkout -q FETCH_HEAD || exit 1

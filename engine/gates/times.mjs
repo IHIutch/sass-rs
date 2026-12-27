@@ -1,6 +1,5 @@
-// Times every project of projects.txt against Grass: CSS only, with warnings,
-// and with warnings and a source map. Prints a table for the README. Nothing
-// else may run at the same time.
+// Times every project of projects.txt: CSS only, with warnings, and with warnings
+// and a source map. Prints a table. Nothing else may run at the same time.
 // usage: times.mjs [rounds] [project...]
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -19,25 +18,15 @@ const median = list => {
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
 };
 
-console.log('| | | Grass | New engine | Faster | p95 | M instructions | Memory (MiB) |\n|---|---|---:|---:|---:|---:|---:|---:|');
+console.log('| | | Median | p95 | M instructions | Memory (MiB) |\n|---|---|---:|---:|---:|---:|');
 for (const [mode, title] of [['quiet', 'CSS only'], ['messages', 'with warnings'], ['map', 'with warnings and map']]) {
-  const ratios = [];
   projects.forEach((project, i) => {
     // The size of the environment decides where the stack starts, and that alone
     // can make a small project 8% slower. So the rounds run at five places.
     const texts = [0, 1, 2, 3, 4].map(i => run('time', project, ['--rounds', `${Math.ceil(rounds / 5)}`, '--mode', mode], i * 3100));
-    const row = name => {
-      const at = new RegExp(`^${name} +median +([\\d.]+) ms +p95 +([\\d.]+) ms .*? ([\\d.]+) M instr`, 'm');
-      const rows = texts.map(text => text.match(at).slice(1).map(Number));
-      return [0, 1, 2].map(i => median(rows.map(row => row[i])));
-    };
-    const [grass, ours] = [row('grass'), row('new')];
-    const [a, b] = ['grass', 'new'].map(engine => run('peak', project, ['--a', engine, '--mode', mode]).match(/grew ([\d.]+)/)[1]);
-    const ratio = grass[0] / ours[0];
-    ratios.push(ratio);
-    const note = texts[0].includes('output same') ? '' : ' (other CSS)';
-    console.log(`| ${i ? '' : title} | ${project}${note} | ${grass[0].toFixed(2)} ms | ${ours[0].toFixed(2)} ms | ${ratio.toFixed(2)}× | ${
-      grass[1].toFixed(2)} → ${ours[1].toFixed(2)} | ${grass[2].toFixed(1)} → ${ours[2].toFixed(1)} | ${(+a).toFixed(1)} → ${(+b).toFixed(1)} |`);
+    const rows = texts.map(text => text.match(/median +([\d.]+) ms +p95 +([\d.]+) ms +([\d.]+) M/).slice(1).map(Number));
+    const [time, p95, count] = [0, 1, 2].map(i => median(rows.map(row => row[i])));
+    const memory = run('peak', project, ['--mode', mode]).match(/grew ([\d.]+)/)[1];
+    console.log(`| ${i ? '' : title} | ${project} | ${time.toFixed(2)} ms | ${p95.toFixed(2)} ms | ${count.toFixed(1)} | ${(+memory).toFixed(1)} |`);
   });
-  console.log(`| | **median** | | | **${median(ratios).toFixed(2)}×** | | | |`);
 }

@@ -24,7 +24,7 @@ const random = n => {
   return ((state ^ (state >>> 13)) >>> 0) % n
 }
 
-const all = JSON.parse(run(cargo, ['mutants', '--list', '--json', '-p', 'new-engine'], { cwd: engine }).stdout)
+const all = JSON.parse(run(cargo, ['mutants', '--list', '--json', '-p', 'sass-rs'], { cwd: engine }).stdout)
 const texts = {}
 const offset = (file, { line, column }) => {
   const { text, starts } = (texts[file] ??= read(file))
@@ -61,9 +61,6 @@ const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'bloat-'))
 process.on('exit', () => fs.rmSync(copy, { recursive: true, force: true }))
 process.on('SIGINT', () => process.exit(1))
 for (const name of ['src', 'tests', 'cases', 'harness', 'examples', 'Cargo.toml', 'Cargo.lock']) fs.cpSync(path.join(engine, name), path.join(copy, name), { recursive: true })
-const manifest = path.join(copy, 'harness/Cargo.toml')
-const grass = path.resolve(engine, '../../../crates/compiler')
-fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace('../../../../crates/compiler', grass))
 
 // Writes the files with these changes. Returns where each of them is.
 function write(mutants) {
@@ -106,7 +103,7 @@ const settings = { cwd: copy, env: { ...process.env, CARGO_TARGET_DIR: path.join
 let mutants = picked
 for (;;) {
   const places = write(mutants)
-  const out = run(cargo, ['check', '-q', '-p', 'new-engine', '--profile', 'spec', '--message-format', 'json'], settings).stdout
+  const out = run(cargo, ['check', '-q', '-p', 'sass-rs', '--profile', 'spec', '--message-format', 'json'], settings).stdout
   const bad = new Set()
   for (const l of out.split('\n').filter(Boolean)) {
     const { message } = JSON.parse(l)
@@ -123,7 +120,7 @@ for (;;) {
 }
 const build = run(cargo, ['build', '-q', '--profile', 'spec', '-p', 'harness'], settings)
 if (build.status) throw build.stderr
-const tests = run(cargo, ['test', '-q', '--no-run', '--profile', 'spec', '-p', 'new-engine', '--test', 'engine', '--message-format', 'json'], settings)
+const tests = run(cargo, ['test', '-q', '--no-run', '--profile', 'spec', '-p', 'sass-rs', '--test', 'engine', '--message-format', 'json'], settings)
 const test = tests.stdout.split('\n').filter(Boolean).map(l => JSON.parse(l)).find(m => m.executable && m.target.name === 'engine').executable
 const compare = path.join(copy, 'target/spec/compare')
 

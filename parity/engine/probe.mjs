@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
-const work = fs.realpathSync(process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/grass-parity'));
+const work = fs.realpathSync(process.env.PARITY_WORK ?? path.join(os.homedir(), '.cache/sass-rs'));
 const load = createRequire(import.meta.url);
-const [sass, ours] = [path.join(work, 'dart/node_modules/sass'), path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../new-engine/package', import.meta.url)))].map(load);
+const [sass, ours] = [path.join(work, 'dart/node_modules/sass'), path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../package', import.meta.url)))].map(load);
 const scss = path.join(work, 'vite/node_modules/bootstrap/scss');
 const at = url => ({url: new URL(url)});
 const bootstrap = {...at('file:///project/main.scss'), loadPaths: [scss]};

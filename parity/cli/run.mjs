@@ -1,5 +1,5 @@
 // Runs a program like `sass` in a prepared folder, and compares its exit code,
-// what it prints and the files it writes with what Dart Sass 1.109.0 does.
+// what it prints and the files it writes with what Dart Sass does.
 //
 // usage: node run.mjs [--save] [--expected FILE] [--only TEXT] [--csv FILE] PROGRAM [ARGUMENT...]
 //
