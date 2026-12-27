@@ -1207,11 +1207,30 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    /// The text of a selector. For a source map also how many values at its
+    /// start gave none.
+    fn selector_of(&mut self, sel: Tpl) -> R<(u32, u32)> {
+        if !self.sheet.maps() || self.ast.parts(sel).first().is_none_or(|part| part & EXPR == 0) {
+            return Ok((self.name_of(sel)?, 0));
+        }
+        let (mark, mut empty) = (self.v.draft(), 0);
+        while empty < sel.len {
+            self.append_template(Tpl { start: sel.start + empty, len: 1 }, As::Name)?;
+            if self.v.draft() != mark {
+                let rest = Tpl { start: sel.start + empty + 1, len: sel.len - empty - 1 };
+                self.append_template(rest, As::Name)?;
+                break;
+            }
+            empty += 1;
+        }
+        Ok((self.v.intern_draft(mark), empty))
+    }
+
     /// Runs a rule, which is the statement `i`.
     fn style_rule(&mut self, sel: Tpl, body: Block, span: Span, i: u32) -> R<()> {
         self.not_in_declaration("Style rules")?;
         self.vars.impure();
-        let text = self.name_of(sel)?;
+        let (text, empty) = self.selector_of(sel)?;
         self.says_from(i, |_, _| 0);
         if matches!(self.ast.stmts[i as usize], Stmt::AtRoot(..)) {
             // The rule starts after that.
@@ -1222,7 +1241,7 @@ impl<'a> Engine<'a> {
             self.sheet.open_keyframe(&mut self.v, text, span).map_err(|e| self.in_template(e, sel, i))?;
             return self.inside(body);
         }
-        if let Some(start) = self.sheet.maps().then(|| self.start_of_value(sel)).flatten() {
+        if let Some(start) = self.sheet.maps().then(|| self.start_of_selector(sel, empty)).flatten() {
             self.sheet.comes_from(start, start);
         }
         let opened = self.sheet.open_rule(&mut self.v, text, span);

@@ -178,15 +178,32 @@ impl Engine<'_> {
         at + (i + space(&rest[i..])) as u32
     }
 
-    /// Where the first value in a selector starts, if one is all there is at
-    /// both ends. To Dart Sass the rule starts there, not at the `#{`.
-    pub(super) fn start_of_value(&self, sel: Tpl) -> Option<u32> {
-        let parts = self.ast.parts(sel);
+    /// Where a rule starts to Dart Sass, if that isn't where its selector does.
+    /// This many values at the start of the selector are empty.
+    pub(super) fn start_of_selector(&self, sel: Tpl, empty: u32) -> Option<u32> {
+        let sources = &self.files.sources;
+        if self.ast.parts(sel).first()? & EXPR == 0 {
+            return None;
+        }
         let place = |part: u32| (part & EXPR != 0).then(|| self.ast.outer_span(part & !EXPR));
-        let (first, last) = (place(*parts.first()?)?, place(*parts.last()?)?);
-        let after = self.files.sources.after(last.1);
-        let after = after[space(after)..].strip_prefix('}')?;
-        after.starts_with(['{', '\n', '\r']).then_some(first.0)
+        let (before, parts) = self.ast.parts(sel).split_at(empty as usize);
+        let (first, last) = (place(*parts.first()?), place(*parts.last()?));
+        if let (Some(first), Some(last)) = (first, last) {
+            // With a value at both ends it is the first value, not its `#{`.
+            let after = sources.after(last.1);
+            let after = after[space(after)..].strip_prefix('}')?;
+            // Space before a `{` belongs to the selector. Else the line ends it.
+            if after.starts_with('{') || after.starts_with(['\n', '\r']) && !after.trim_start().starts_with('{') {
+                return Some(first.0);
+            }
+        }
+        // Behind the `}` of the empty ones, or at the next `#{`.
+        let end = place(*before.last()?)?.1;
+        let end = end + space(sources.after(end)) as u32 + 1;
+        Some(first.map_or(end, |first| {
+            let between = sources.text(Span(end, first.0));
+            end + between.rfind("#{").unwrap_or(0) as u32
+        }))
     }
 
     /// What the compile must track if it has to run again for that.

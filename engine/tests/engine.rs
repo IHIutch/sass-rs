@@ -208,6 +208,11 @@ fn maps_values_to_where_they_were_written() {
             "@mixin t { a: b; --c: {\n  d: e;\n}; }\n.a { @include t; }\n@media print { .b { @include t; } }\n.c { x: y; @include t; z: 1; }\n",
             "AAGA;EAHW;EAAM;AAAA;AAAA;;;AAIjB;EAAe;IAJJ;IAAM;AAAA;AAAA;;;AAKjB;EAAK;EALM;EAAM;AAAA;AAAA;EAKM",
         ),
+        // A rule starts behind empty values, and at a value only if one is at both ends.
+        (
+            "#{&} .a {b: c}\n#{\"\"}.a {b: c}\n#{\"\"}#{\"\"} #{\".v\"} {b: c}\n#{\"\"}#{\".v\"} .a {b: c}\n#{\".v\"}\n{b: c}\n",
+            "AAAI;EAAK;;;AACJ;EAAI;;;AACC;EAAU;;;AACf;EAAY;;;AACjB;EACC",
+        ),
     ];
     for (source, mappings) in sources {
         let map = map(source, true).unwrap();
@@ -1558,6 +1563,14 @@ fn finds_again_which_variable_flow_control_sets() {
         assert_eq!(edits(files, "a.scss", from, to), [None; 2], "{from} {to}");
     }
     assert_eq!(edits(files, "_lib.scss", "$n: 5;", ""), [None; 2]);
+}
+
+/// The map leads to another place then.
+#[test]
+fn compiles_selectors_with_empty_values_again() {
+    let files = &[("a.scss", "$x: \".y\";\n#{$x} .a { b: c }\n#{$x}#{$x} .b { b: c }")];
+    assert_eq!(edits(files, "a.scss", "\".y\"", "\"\""), [None; 2]);
+    assert_eq!(edits(files, "a.scss", "#{$x} .a", "#{\"\"} .a"), [None; 2]);
 }
 
 #[test]

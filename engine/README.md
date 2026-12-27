@@ -440,7 +440,6 @@ Only odd input shows these:
 - Line numbers in messages, if a file mixes `\n` with a lone `\r`.
 - On a stylesheet that is broken in two ways, or in an unusual one, the error can be another one, or be marked
   in another place. That goes for errors about `@extend` across `@media` and for warnings about combinators too.
-- If a selector starts with an interpolation that is empty, as in `#{""}a`, the source map leads to that.
 
 **The two engines do not do the same work**, so the ratios above are not exact. Grass draws no marked
 source and gives all 330 warnings of Bootstrap, where the engine gives 21 like Dart Sass. Grass's
