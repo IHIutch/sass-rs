@@ -25,6 +25,7 @@ const files = {
   'parts/_one.css': 'x{y:css}',
   'parts/only.css': 'x{y:css}',
   'parts/_lines.sass': 'x\n  y: sass',
+  'shut/_b.scss': 'x{y:shut}',
   'crlf.scss': '\ufeffa{b:c}\r\nd{e:f}\r\n',
 };
 
@@ -93,6 +94,17 @@ module.exports = directory => {
   for (const path of ['parts', 'parts/one', 'parts/one.scss', 'parts/one.css', 'parts/only', 'parts/lines', 'parts/_one', 'sp%20ace/f é', 'sp ace/f é', "a'b (c)[1]", 'é']) {
     text(`@use "${path}" as q`, here);
     text(`@import "${path}"`, {...here, quietDeps: true, silenceDeprecations: ['import']});
+  }
+  // Dart Sass goes on to the next load path if one can't be read.
+  for (const loadPaths of [['shut', '.'], ['shut']]) {
+    add(`an unreadable load path, ${loadPaths}`, sass => {
+      fs.chmodSync('shut', 0);
+      try {
+        return sass.compileString('@use "b"', {loadPaths});
+      } finally {
+        fs.chmodSync('shut', 0o755);
+      }
+    });
   }
   for (const options of [undefined, {url: url('x/y.scss')}, {url: new URL('u:x')}, here]) {
     text(`@use "${directory}/b"`, options);

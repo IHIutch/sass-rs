@@ -10,6 +10,15 @@ const inside = file => (isWindows ? `/${path.resolve(file).replaceAll('\\', '/')
 /** The same for the system. `C:` alone would be the current directory of that drive. */
 const outside = file => (isWindows ? file.replace(/^\/(?=[a-z]:)/i, '').replace(/^[a-z]:$/i, '$&/').replaceAll('/', '\\') : file);
 
+/** What there is at a path, or nothing if the system doesn't say, as in a folder that can't be read. */
+const kind = file => {
+  try {
+    return fs.statSync(outside(file), {throwIfNoEntry: false});
+  } catch {
+    return undefined;
+  }
+};
+
 const drives = Array.from({length: 26}, (_, i) => [`${String.fromCharCode(65 + i)}:`, false]);
 
 /** What the engine can ask. */
@@ -32,8 +41,8 @@ const questions = {
       return null;
     }
   },
-  isFile: file => fs.statSync(outside(file), {throwIfNoEntry: false})?.isFile() ?? false,
-  isDirectory: file => fs.statSync(outside(file), {throwIfNoEntry: false})?.isDirectory() ?? false,
+  isFile: file => kind(file)?.isFile() ?? false,
+  isDirectory: file => kind(file)?.isDirectory() ?? false,
   /** An error, or the text with a character of its own for what is not UTF-8. */
   read(file) {
     try {
