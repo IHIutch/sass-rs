@@ -42,7 +42,7 @@ const root = path.join(fs.realpathSync(folder), 'node_modules');
 function answer(compiler, file, own, style) {
   const said = [];
   const logger = {
-    warn: (message, {deprecationType, stack, span}) => said.push([message, deprecationType?.id, stack, span?.start]),
+    warn: (message, {deprecationType, stack, span}) => said.push([message, deprecationType?.id, stack, span?.start.line, span?.start.column]),
     debug: message => said.push([message]),
   };
   const options = {style, loadPaths: [own, root], sourceMap: true, sourceMapIncludeSources: true, verbose: true, logger};
