@@ -64,14 +64,14 @@ For people who change it. [README.md](README.md) is for those who use it, and [R
 
 [The workflow](../.github/workflows/package.yml) builds all of it on GitHub, and checks the packed file on each system with the oldest and
 the newest Node.js. The addons stay in the cache of GitHub, so a run only builds again if [native](native), `build.sh` or the engine changed.
-If an addon doesn't load, the WebAssembly takes over. Nothing says so but `SASS_SHOW_ENGINE=1`. There at most 16 compiles run
-at the same time, since each needs 10 to 20 MB. More of them wait.
+If an addon doesn't load, the WebAssembly takes over. Nothing says so but `SASS_SHOW_ENGINE=1`. On Windows at most
+16 compiles run at the same time then, since each needs 10 to 20 MB. More of them wait.
 
 ## Commands
 
 ```bash
 ./build.sh                                    # the addon for this system, and engine.wasm; needs `rustup`
-./build.sh x86_64-apple-darwin                # the addon for another system, or `wasm`
+./build.sh x86_64-apple-darwin                # the addon for another system, after `rustup target add` with its name, or `wasm`
 node test/installed.mjs PACKAGE.tgz           # what the workflow runs: installs it, then most checks below; --wasm without addons
 test/in-linux.sh node:26-alpine WORK PACKAGE.tgz # the same in a container
 node test/same.mjs DIRECTORY_OF_SASS          # about 2,500 cases with Dart Sass and with this package

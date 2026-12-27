@@ -274,7 +274,7 @@ Four `unsafe` blocks are left. Miri runs all of them in every test, under both o
 
 `gates/crash.sh` damages stylesheets of sass-spec and of the projects and looks for crashes and hangs.
 The last seeds, 113 to 115, tried 8.5 million of them without a finding, after all crashes that others
-had found were fixed. One stylesheet never ends: its mixin includes itself inside of a rule with
+had found were fixed. One stylesheet, which seed 7 finds, never ends: its mixin includes itself inside of a rule with
 two selectors, and Dart Sass runs out of memory on it.
 
 ## Checks
