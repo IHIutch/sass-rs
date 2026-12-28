@@ -222,7 +222,7 @@ impl Remote<'_> {
             containing: context.and_then(Context::peek).map(str::to_owned),
             values: None,
         });
-        self.shared.disk.forget();
+        self.shared.disk.check_again();
         // An error could come from what the importer read there.
         let looked = answer.as_ref().map_or(true, |answer| answer.looked);
         if let Some(context) = context {
@@ -364,7 +364,7 @@ impl host::Function for Called<'_> {
             Question { kind: "call".to_owned(), number: self.number, values: Some(parts), ..Default::default() };
         let answer = self.shared.line.ask(question);
         // It may have changed files.
-        self.shared.disk.forget();
+        self.shared.disk.check_again();
         let mut reader = Reader { parts: answer?.values.unwrap_or_default().into_iter(), references };
         let (Some(read), Some(value)) = (reader.all(Reader::flag), reader.value()) else {
             return Err("The function returned a value that is damaged.".to_owned());
@@ -545,7 +545,7 @@ fn run(mut settings: Settings, line: Box<dyn Line>, keep: bool) {
     // Waits for the next compile, and reads what does not come from JavaScript.
     let next = || loop {
         let Some((text, syntax)) = shared.line.next() else { return false };
-        shared.disk.forget();
+        shared.disk.check_again();
         shared.size.set(0);
         shared.references.borrow_mut().clear();
         shared.names.borrow_mut().clear();

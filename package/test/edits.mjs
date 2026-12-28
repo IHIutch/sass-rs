@@ -127,6 +127,62 @@ for (const [name, files] of Object.entries(edits)) {
     }
   }
 }
+
+// Importers and functions that change files while a compile runs, which has to see that. Each compile gets
+// folders of its own. First they are old enough for a compile to trust their times, and then they are new.
+const write = (file, text) => fs.writeFileSync(file, `.${path.basename(file, '.scss')} { a: ${text}; }\n`);
+const changes = {
+  'writes a file': {two: lib => write(`${lib}/_two.scss`, 'made')},
+  'writes one twice': {two: lib => (write(`${lib}/_two.scss`, 'half'), write(`${lib}/_two.scss`, 'whole'))},
+  'writes two in a row': {two: lib => write(`${lib}/_two.scss`, 'made'), three: lib => write(`${lib}/_three.scss`, 'made')},
+  'deletes a file': {one: lib => write(`${lib}/_two.scss`, 'made'), two: lib => fs.rmSync(`${lib}/_two.scss`)},
+  'deletes one before another': {three: lib => fs.rmSync(`${lib}/_three.sass`)},
+  'puts another in its place': {three: lib => (fs.rmSync(`${lib}/_three.sass`), write(`${lib}/_three.scss`, 'other'))},
+  'writes a second one': {three: lib => write(`${lib}/three.scss`, 'made')},
+  'makes a folder': {two: lib => (fs.mkdirSync(`${lib}/two`), write(`${lib}/two/_index.scss`, 'made'))},
+  'moves a folder': {two: lib => (fs.renameSync(`${lib}/four`, `${lib}/five`), fs.renameSync(`${lib}/six`, `${lib}/four`))},
+};
+const names = ['one', 'two', 'three', 'four/a', 'four/b'];
+const ways = {
+  importer: {
+    text: names.map(name => `@import "${name}";`).join('\n'),
+    options: act => ({importers: [{canonicalize: url => (act(url), null), load: () => null}]}),
+  },
+  function: {
+    text: `@use "sass:meta";\n${names.map(name => `$x: act("${name}");\n@include meta.load-css("${name}");`).join('\n')}`,
+    options: (act, {sassNull}) => ({functions: {'act($name)': ([name]) => (act(name.text), sassNull)}}),
+  },
+};
+for (const age of ['old', 'new']) {
+  const runs = [];
+  for (const [how, change] of Object.entries(changes)) {
+    for (const [by, {text, options}] of Object.entries(ways)) {
+      const all = [[sass, 'compileString'], [compilers[0], 'compileString'], [compilers[1], 'compileStringAsync'], [ours, 'compileString']];
+      runs.push([`${by} that ${how}, ${age} folders`, all.map(([compiler, method], i) => {
+        const lib = path.join(directory, `${age}-${runs.length}-${i}`);
+        for (const folder of ['four', 'six']) fs.mkdirSync(`${lib}/${folder}`, {recursive: true});
+        for (const file of ['_one', 'four/_a', 'six/_a', 'six/_b']) write(`${lib}/${file}.scss`, file);
+        fs.writeFileSync(`${lib}/_three.sass`, '.three\n  a: b\n');
+        fs.writeFileSync(`${lib}/three.css`, '.plain { a: b; }');
+        const run = async act => {
+          const got = await look(rest => compiler[method](text, {...rest, loadPaths: [lib], ...options(act, i ? ours : sass)}));
+          return JSON.parse(JSON.stringify(got).replaceAll(path.basename(lib), 'lib'));
+        };
+        // Without a change first, so that the folders are known.
+        return async () => [await run(() => {}), await run(() => {}), await run(name => change[name]?.(lib)), await run(() => {})];
+      })]);
+    }
+  }
+  if (age === 'old') await new Promise(resolve => setTimeout(resolve, 3000));
+  for (const [name, [theirs, ...mine]] of runs) {
+    const expected = await theirs();
+    for (const run of mine) {
+      const got = await run();
+      if (isDeepStrictEqual(got, expected)) same++;
+      else if (wrong++ < 10) console.log(`## ${name}\n  ${JSON.stringify(expected)}\n  ${JSON.stringify(got)}`);
+    }
+  }
+}
 await Promise.all(compilers.map(compiler => compiler.dispose()));
 console.log({same, wrong, rebuilds});
 process.exitCode = wrong > 0 ? 1 : 0;

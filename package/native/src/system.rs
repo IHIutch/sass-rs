@@ -5,15 +5,27 @@
 /// else that has to be looked at.
 pub type Entries = Vec<(String, Option<bool>)>;
 
+/// The device and the number of a directory, and when it last changed in seconds and
+/// nanoseconds. All are zero if there is none.
+pub type Stamp = [i64; 4];
+
+/// Whether a change from now on gives a directory another stamp. Two changes in one tick
+/// of the system, which may take 10 ms, look the same. FAT and ExFAT, which don't always
+/// change the time when a file is new, only keep whole ticks.
+pub fn is_settled(stamp: &Stamp) -> bool {
+    let now = std::time::SystemTime::UNIX_EPOCH.elapsed().map_or(0, |now| now.as_secs() as i64);
+    *stamp == [0; 4] || stamp[2] < now - 1 && stamp[3] % 10_000_000 != 0
+}
+
 #[cfg(target_arch = "wasm32")]
-pub use crate::wasm::{directory, entries, is_blind, is_dir, is_file, is_windows, long_name, read, written};
+pub use crate::wasm::{directory, entries, is_blind, is_dir, is_file, is_windows, long_name, read, stamp, written};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::*;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use super::Entries;
+    use super::{Entries, Stamp};
     use std::io::ErrorKind;
     use std::path::{Path, PathBuf};
 
@@ -24,6 +36,22 @@ mod native {
     /// Whether names that differ in upper and lower case mean the same file.
     pub fn is_blind() -> bool {
         cfg!(any(windows, target_os = "macos"))
+    }
+
+    /// None if the system doesn't say. No program can set this time.
+    #[cfg(unix)]
+    pub fn stamp(directory: &Path) -> Option<Stamp> {
+        use std::os::unix::fs::MetadataExt;
+        match std::fs::metadata(directory) {
+            Ok(it) => Some([it.dev() as i64, it.ino() as i64, it.ctime(), it.ctime_nsec()]),
+            Err(e) => (e.kind() == ErrorKind::NotFound).then_some([0; 4]),
+        }
+    }
+
+    /// Windows has file systems where a new file doesn't change the time of its directory.
+    #[cfg(not(unix))]
+    pub fn stamp(_: &Path) -> Option<Stamp> {
+        None
     }
 
     /// None if the system doesn't say.

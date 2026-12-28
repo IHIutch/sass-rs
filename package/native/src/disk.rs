@@ -1,18 +1,29 @@
 //! Files as Sass finds them, and their URLs. Paths have the form of the system.
 
-use crate::system;
-use std::cell::RefCell;
+use crate::system::{self, Stamp};
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-/// The files on disk during one compile.
+/// The files on disk during one compile, or all compiles of a session.
 #[derive(Default)]
 pub struct Disk {
-    /// What is in a directory, by names in lower case. This saves looking for
-    /// each of the names that a file could have. None if the system doesn't say.
-    directories: RefCell<HashMap<PathBuf, Option<Names>>>,
+    /// Each directory with the turn in which it was as it says.
+    directories: RefCell<HashMap<PathBuf, (Arc<Directory>, u32)>>,
+    /// Counts how often something may have changed.
+    turn: Cell<u32>,
+}
+
+/// What is in a directory. This saves looking for each of the names that a file
+/// could have.
+struct Directory {
+    /// By names in lower case. None if the system doesn't say.
+    names: Option<Names>,
+    /// As long as this is the same, so are the names. Without it they have to be
+    /// read again.
+    stamp: Option<Stamp>,
 }
 
 type Names = HashMap<String, Vec<Name>>;
@@ -23,12 +34,51 @@ struct Name {
     is_file: Option<bool>,
 }
 
-fn names(directory: &Path) -> Option<Names> {
-    let mut names = Names::new();
-    for (name, is_file) in system::entries(directory)? {
-        names.entry(name.to_ascii_lowercase()).or_default().push(Name { name, is_file });
+impl Directory {
+    fn read(path: &Path) -> Directory {
+        // Before the names, so that a change between the two counts as one after them.
+        let stamp = system::stamp(path).filter(system::is_settled);
+        let names = system::entries(path).map(|entries| {
+            let mut names = Names::with_capacity(entries.len());
+            for (name, is_file) in entries {
+                names.entry(name.to_ascii_lowercase()).or_default().push(Name { name, is_file });
+            }
+            names
+        });
+        Directory { names, stamp }
     }
-    Some(names)
+
+    fn is_same(&self, path: &Path) -> bool {
+        self.stamp.is_some() && self.stamp == system::stamp(path)
+    }
+}
+
+/// The same directory again if it didn't change since any compile of this process
+/// read it.
+fn directory(path: &Path) -> Arc<Directory> {
+    /// With how many names there are in all of them.
+    type Known = (HashMap<PathBuf, Arc<Directory>>, usize);
+    static KNOWN: Mutex<Option<Known>> = Mutex::new(None);
+    /// About 5 MB.
+    const MOST: usize = 50_000;
+    let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let before = known().get_or_insert_default().0.get(path).cloned();
+    if let Some(same) = before.filter(|before| before.is_same(path)) {
+        return same;
+    }
+    let read = Arc::new(Directory::read(path));
+    if read.stamp.is_some() {
+        let mut known = known();
+        let (all, size) = known.get_or_insert_default();
+        *size += 1 + read.names.as_ref().map_or(0, HashMap::len);
+        if *size > MOST {
+            all.clear();
+            *size = 0;
+        } else {
+            all.insert(path.to_owned(), read.clone());
+        }
+    }
+    read
 }
 
 /// How the file system writes a name, if there is only one that is the same but
@@ -45,7 +95,7 @@ fn real_name(names: &Option<Names>, directory: &Path, name: &str) -> Option<Stri
 
 /// The same for a whole directory. This stays for the life of the process, like
 /// in Dart Sass.
-fn real_directory(path: &Path) -> PathBuf {
+fn real_directory(disk: &Disk, path: &Path) -> PathBuf {
     static KNOWN: Mutex<Option<HashMap<PathBuf, PathBuf>>> = Mutex::new(None);
     let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(OsStr::to_str)) else {
         // Such as `c:\`.
@@ -55,8 +105,8 @@ fn real_directory(path: &Path) -> PathBuf {
     if let Some(real) = known().get_or_insert_default().get(path) {
         return real.clone();
     }
-    let parent = real_directory(parent);
-    let real = parent.join(real_name(&names(&parent), &parent, name).as_deref().unwrap_or(name));
+    let parent = real_directory(disk, parent);
+    let real = parent.join(real_name(&disk.directory(&parent).names, &parent, name).as_deref().unwrap_or(name));
     known().get_or_insert_default().insert(path.to_owned(), real.clone());
     real
 }
@@ -109,17 +159,26 @@ pub fn read(path: &Path) -> Result<String, String> {
 type Found = Result<Option<PathBuf>, String>;
 
 impl Disk {
-    /// Forgets what is in directories. JavaScript ran, which may have changed it.
-    pub fn forget(&self) {
-        self.directories.borrow_mut().clear();
+    /// Something may have changed: JavaScript ran, or another compile starts.
+    pub fn check_again(&self) {
+        self.turn.set(self.turn.get() + 1);
     }
 
-    fn with_names<T>(&self, directory: &Path, get: impl FnOnce(&Option<Names>) -> T) -> T {
+    fn directory(&self, path: &Path) -> Arc<Directory> {
         let mut all = self.directories.borrow_mut();
-        if !all.contains_key(directory) {
-            all.insert(directory.to_owned(), names(directory));
+        let turn = self.turn.get();
+        if let Some((known, checked)) = all.get_mut(path) {
+            if *checked != turn {
+                if !known.is_same(path) {
+                    *known = directory(path);
+                }
+                *checked = turn;
+            }
+            return known.clone();
         }
-        get(&all[directory])
+        let new = directory(path);
+        all.insert(path.to_owned(), (new.clone(), turn));
+        new
     }
 
     fn is_file(&self, path: &Path) -> bool {
@@ -130,10 +189,11 @@ impl Disk {
         if !name.is_ascii() || name.contains('~') {
             return system::is_file(path);
         }
-        let known = self.with_names(directory, |names| match names.as_ref()?.get(&name.to_ascii_lowercase()) {
-            None => Some(false),
-            Some(same) => same.iter().find(|same| same.name == name).and_then(|same| same.is_file),
-        });
+        let known = match self.directory(directory).names.as_ref().map(|names| names.get(&name.to_ascii_lowercase())) {
+            None => None,
+            Some(None) => Some(false),
+            Some(Some(same)) => same.iter().find(|same| same.name == name).and_then(|same| same.is_file),
+        };
         known.unwrap_or_else(|| system::is_file(path))
     }
 
@@ -148,8 +208,8 @@ impl Disk {
         let (Some(directory), Some(name)) = (path.parent(), path.file_name().and_then(OsStr::to_str)) else {
             return path;
         };
-        let directory = real_directory(directory);
-        match self.with_names(&directory, |names| real_name(names, &directory, name)) {
+        let directory = real_directory(self, directory);
+        match real_name(&self.directory(&directory).names, &directory, name) {
             Some(name) => directory.join(name),
             None if system::is_file(&path) => directory.join(name),
             None => with_large_drive(&path),
