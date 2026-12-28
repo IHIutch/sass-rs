@@ -67,10 +67,6 @@ pub fn is_file(path: &Path) -> bool {
     on_disk("isFile", path).unwrap_or_default()
 }
 
-pub fn is_dir(path: &Path) -> bool {
-    on_disk("isDirectory", path).unwrap_or_default()
-}
-
 pub fn read(path: &Path) -> Result<String, String> {
     let (error, text): (Option<String>, Option<String>) = on_disk("read", path)?;
     text.ok_or_else(|| error.unwrap_or_default())

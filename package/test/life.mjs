@@ -36,6 +36,18 @@ const programs = {
     setTimeout(() => { console.log('done'); process.exit(0); }, 60 * Math.random());`,
   'process.exit() in an importer': `
     sass.compileString('@use "x"', memory({canonicalize() { console.log('done'); process.exit(0); }}));`,
+  // The first compile guesses what this is.
+  'a program that wants color': `main(async () => {
+    process.stdout.isTTY = !process.stdout.isTTY;
+    const isColored = text => text.includes('\\x1b[') === process.stdout.isTTY;
+    const warnings = [];
+    process.stderr.write = text => warnings.push(text);
+    assert.throws(() => sass.compileString('@warn "x"; a {b: 1 + c(}'), error => isColored(error.message));
+    sass.compileString('@warn "x"');
+    process.stdout.isTTY = !process.stdout.isTTY;
+    sass.compileString('@warn "x"');
+    assert.deepEqual(warnings.map(text => text.includes('\\x1b[')), [!process.stdout.isTTY, process.stdout.isTTY]);
+  })`,
   'an error of the program during a compile': [1, `
     sass.initAsyncCompiler().then(compiler => { for (let i = 0; i < 4; i++) compiler.compileStringAsync(long); });
     setTimeout(() => { console.log('done'); throw new Error("expected"); }, 60 * Math.random());`],

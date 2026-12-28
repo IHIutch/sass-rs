@@ -1,12 +1,69 @@
 //! What this package needs from the disk and doesn't know in WebAssembly, where
 //! lib/disk.cjs answers.
 
+#[cfg(unix)]
+use std::{os::unix::fs::MetadataExt, sync::Mutex, time::Instant};
+
 /// The names in a directory, and whether each is a file. None for a link or something
 /// else that has to be looked at.
 pub type Entries = Vec<(String, Option<bool>)>;
 
+/// The device and the number of a directory, and when it last changed.
+pub type Stamp = [i64; 4];
+
+/// All zero if there is no directory. None if a change from now on could leave it the same,
+/// as on a disk that isn't `is_sure`. Two in one tick of the system have the same time too.
+#[cfg(unix)]
+pub fn stamp(directory: &std::path::Path) -> Option<Stamp> {
+    match std::fs::metadata(directory) {
+        Ok(it) => {
+            let is_old = std::time::UNIX_EPOCH.elapsed().is_ok_and(|now| it.ctime() < now.as_secs() as i64 - 1);
+            (is_old && is_sure(it.dev())).then(|| [it.dev() as i64, it.ino() as i64, it.ctime(), it.ctime_nsec()])
+        }
+        Err(e) => (e.kind() == std::io::ErrorKind::NotFound).then_some([0; 4]),
+    }
+}
+
+/// Whether the disk with this number always changes the time of a directory with its names.
+/// FAT and folders of another computer don't, so this knows the right ones, not the wrong ones.
+#[cfg(unix)]
+fn is_sure(device: u64) -> bool {
+    static SURE: Mutex<Option<(Instant, Vec<u64>)>> = Mutex::new(None);
+    let mut sure = SURE.lock().unwrap_or_else(|e| e.into_inner());
+    // A new disk can get the number of one that is gone.
+    let known = sure.take().filter(|(at, _)| at.elapsed().as_secs() < 1);
+    sure.insert(known.unwrap_or_else(|| (Instant::now(), sure_devices()))).1.contains(&device)
+}
+
+/// That of the system, which is APFS. Others could be anything.
+#[cfg(target_os = "macos")]
+fn sure_devices() -> Vec<u64> {
+    std::fs::metadata("/").iter().map(MetadataExt::dev).collect()
+}
+
+/// An overlay that isn't the whole system of a container could lie on a folder that isn't sure.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn sure_devices() -> Vec<u64> {
+    // Such as `36 35 98:0 / /home rw shared:1 - ext4 /dev/sda1 rw`.
+    let device = |line: &str| {
+        let (mount, disk) = line.split_once(" - ")?;
+        let (mut mount, kind) = (mount.split(' ').skip(2), disk.split(' ').next()?);
+        let ((major, minor), place) = (mount.next()?.split_once(':')?, mount.nth(1)?);
+        let (major, minor): (u64, u64) = (major.parse().ok()?, minor.parse().ok()?);
+        let is_sure = matches!(kind, "ext4" | "xfs" | "btrfs" | "tmpfs") || (kind, place) == ("overlay", "/");
+        is_sure.then_some((minor & !0xff) << 12 | major << 8 | minor & 0xff)
+    };
+    std::fs::read_to_string("/proc/self/mountinfo").iter().flat_map(|all| all.lines()).filter_map(device).collect()
+}
+
+/// Windows says nothing that is as sure, and WebAssembly takes as long to ask as for the names.
+#[cfg(not(unix))]
+pub fn stamp(_: &std::path::Path) -> Option<Stamp> {
+    None
+}
+
 #[cfg(target_arch = "wasm32")]
-pub use crate::wasm::{directory, entries, is_blind, is_dir, is_file, is_windows, long_name, read, written};
+pub use crate::wasm::{directory, entries, is_blind, is_file, is_windows, long_name, read, written};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::*;
@@ -41,10 +98,6 @@ mod native {
 
     pub fn is_file(path: &Path) -> bool {
         path.is_file()
-    }
-
-    pub fn is_dir(path: &Path) -> bool {
-        path.is_dir()
     }
 
     /// The name of a file that Windows also has a short one for.

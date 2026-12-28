@@ -42,7 +42,6 @@ const questions = {
     }
   },
   isFile: file => kind(file)?.isFile() ?? false,
-  isDirectory: file => kind(file)?.isDirectory() ?? false,
   /** An error, or the text with a character of its own for what is not UTF-8. */
   read(file) {
     try {

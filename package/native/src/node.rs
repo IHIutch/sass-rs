@@ -9,6 +9,7 @@ use napi::bindgen_prelude::*;
 use napi::threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi_derive::napi;
 use std::cell::Cell;
+use std::io::IsTerminal;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 #[cfg(not(feature = "system"))]
@@ -85,6 +86,12 @@ impl Drop for Line {
 #[napi]
 pub fn tidy() {
     drop(std::hint::black_box(Vec::<u8>::with_capacity(64 << 20)));
+}
+
+/// Whether the output of this process is a terminal.
+#[napi]
+pub fn is_terminal() -> bool {
+    std::io::stdout().is_terminal()
 }
 
 /// The end of a thread that JavaScript has.
