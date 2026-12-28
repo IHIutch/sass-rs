@@ -55,7 +55,7 @@ function readOptions(entry, options, isSync) {
   options ??= {};
   const {logger, importers = [], importer, functions, url} = options;
   const settings = {
-    color: options.alertColor ?? platform.isTerminal(),
+    color: options.alertColor,
     ascii: options.alertAscii ?? false,
     quiet: logger === Logger.silent,
     drawn: !(logger?.warn && logger.debug),
@@ -90,8 +90,14 @@ function readOptions(entry, options, isSync) {
   settings.importers.push(isOnDisk ? (platform.hasDisk ? disk() : {kind: 'nothing', schemes: []}) : wayOf(importer));
   compile.functions = Object.entries(functions ?? {});
   settings.functions = compile.functions.map(([signature]) => signature);
+  // A compile that never asks JavaScript can start over if the guess was wrong.
+  const isAlone = isSync && settings.functions.length === 0 && settings.importers.every(way => way.kind === 'disk');
+  const guess = isAlone && settings.color == null ? platform.guessTerminal?.() : undefined;
+  compile.isGuess = guess !== undefined;
+  settings.color ??= guess ?? platform.isTerminal();
   const warn = (message, deprecation) => {
     let title = deprecation ? `DEPRECATION WARNING [${deprecation}]` : 'WARNING';
+    if (compile.isGuess) settings.color = platform.isTerminal();
     if (settings.color) {
       const more = deprecation ? ` [\x1b[34m${deprecation}\x1b[0m]` : '';
       title = `\x1b[33m\x1b[1m${deprecation ? 'Deprecation Warning' : 'Warning'}\x1b[0m${more}`;

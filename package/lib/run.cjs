@@ -2,6 +2,8 @@
 const {AsyncResource} = require('node:async_hooks');
 const {availableParallelism} = require('node:os');
 const {ask} = require('./answers.cjs');
+const {isTerminal} = require('./engine.cjs');
+const platform = require('./platform.cjs');
 const {Sessions, open} = require('./sessions.cjs');
 
 const begin = (compile, sessions) => sessions?.take(compile) ?? open(compile, false);
@@ -13,16 +15,29 @@ function end(session, sessions, done) {
   else session.thread.close();
 }
 
+// Node.js takes a millisecond to make `process.stdout`, which decides whether messages have color. So the first
+// compile starts with what the system says, and asks for that meanwhile. A program may have changed it.
+let isKnown = false;
+const guessTerminal = () => (isKnown ? undefined : isTerminal());
+
 /** Compiles while JavaScript waits. */
 function runSync(compile, sessions) {
   const session = begin(compile, sessions);
   const {thread} = session;
   const answer = (...values) => thread.answer(...values);
   thread.start(compile.text, compile.syntax);
+  const color = compile.isGuess ? platform.isTerminal() : compile.settings.color;
+  isKnown ||= compile.isGuess;
   for (;;) {
     const event = thread.wait();
-    if (event.kind === undefined) return end(session, sessions, event), event;
-    ask(compile, event, answer);
+    if (event.kind !== undefined) {
+      ask(compile, event, answer);
+      continue;
+    }
+    end(session, sessions, event);
+    if (color === compile.settings.color || !(event.error || event.said.length > 0)) return event;
+    compile.settings.color = color;
+    return runSync(compile, sessions);
   }
 }
 
@@ -82,4 +97,4 @@ function runAsync(compile, sessions) {
   });
 }
 
-module.exports = {runSync, runAsync, Sessions};
+module.exports = {guessTerminal, runSync, runAsync, Sessions};
