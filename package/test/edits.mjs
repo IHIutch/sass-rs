@@ -62,6 +62,9 @@ const texts = {
     const findFileUrl = url => pathToFileURL(path.join(directory, 'lib', url));
     return compile(fs.readFileSync('main.scss', 'utf8'), {...options, importers: [{findFileUrl}]});
   },
+  // Enough for a second thread to read files. Of several errors the first one counts.
+  'many files': (compile, options) =>
+    compile('@import "size", "theme/buttons", "old", "colors", "theme/buttons", "old";', {...options, url: pathToFileURL('many.scss')}),
   packages: (compile, {loadPaths, ...options}, sass) =>
     compile('@use "pkg:p"; .after { a: b; }', {...options, importers: [new sass.NodePackageImporter(directory)]}),
   'packages from a file': (compile, {loadPaths, ...options}, sass) => {

@@ -1,19 +1,39 @@
 //! Files as Sass finds them, and their URLs. Paths have the form of the system.
 
 use crate::system::{self, Stamp};
-use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::ffi::OsStr;
+use std::collections::hash_map::Entry;
+use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 /// The files on disk during one compile, or all compiles of a session.
 #[derive(Default)]
 pub struct Disk {
-    /// Each directory with the turn in which it was as it says.
-    directories: RefCell<HashMap<PathBuf, (Arc<Directory>, u32)>>,
-    /// Counts how often something may have changed.
-    turn: Cell<u32>,
+    /// Each directory with the turn in which it was as it says, and the turn of now. It
+    /// counts how often something may have changed.
+    directories: Mutex<(Turns, u32)>,
+    /// What `locate_early` found, without and with an `@import`.
+    found: [Mutex<HashMap<OsString, Option<PathBuf>>>; 2],
+    early: Mutex<HashMap<OsString, Early>>,
+    /// Tells that a file in `early` is no longer `Reading`.
+    is_read: Condvar,
+    /// Whether nothing needs to be read early any more.
+    pub is_over: AtomicBool,
+}
+
+type Turns = HashMap<OsString, (Arc<Directory>, u32)>;
+
+/// A file that `read_early` reads, or that it has to leave alone.
+enum Early {
+    Reading,
+    Read(String),
+    Taken,
+}
+
+fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
+    of.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// What is in a directory. This saves looking for each of the names that a file
@@ -21,8 +41,7 @@ pub struct Disk {
 struct Directory {
     /// By names in lower case. None if the system doesn't say.
     names: Option<Names>,
-    /// As long as this is the same, so are the names. Without it they have to be
-    /// read again.
+    /// As long as this is the same, so are the names.
     stamp: Option<Stamp>,
 }
 
@@ -37,7 +56,7 @@ struct Name {
 impl Directory {
     fn read(path: &Path) -> Directory {
         // Before the names, so that a change between the two counts as one after them.
-        let stamp = system::stamp(path).filter(system::is_settled);
+        let stamp = system::stamp(path);
         let names = system::entries(path).map(|entries| {
             let mut names = Names::with_capacity(entries.len());
             for (name, is_file) in entries {
@@ -52,49 +71,35 @@ impl Directory {
         self.stamp.is_some() && self.stamp == system::stamp(path)
     }
 
-    /// Whether there is a file with this name in the directory, which has this path,
-    /// or else a directory.
-    fn has(&self, path: &Path, name: &str, file: bool) -> bool {
-        let look = || if file { system::is_file(&path.join(name)) } else { system::is_dir(&path.join(name)) };
+    /// Whether there is a file with this name in the directory, which has this path.
+    fn has(&self, path: &Path, name: &str) -> bool {
+        let look = || system::is_file(&path.join(name));
         // The system may take other names for the same.
         let Some(names) = self.names.as_ref().filter(|_| name.is_ascii() && !name.contains('~')) else {
             return look();
         };
         match names.get(&name.to_ascii_lowercase()) {
             None => false,
-            Some(same) => {
-                let known = same.iter().find(|same| same.name == name).and_then(|same| same.is_file);
-                known.map_or_else(look, |is_file| is_file == file)
-            }
+            Some(same) => same.iter().find(|same| same.name == name).and_then(|same| same.is_file).unwrap_or_else(look),
         }
     }
 }
 
-/// The same directory again if it didn't change since any compile of this process
-/// read it.
+/// The same again if it didn't change since any compile of this process read it.
 fn directory(path: &Path) -> Arc<Directory> {
-    /// With how many names there are in all of them.
-    type Known = (HashMap<PathBuf, Arc<Directory>>, usize);
-    static KNOWN: Mutex<Option<Known>> = Mutex::new(None);
-    /// About 5 MB.
-    const MOST: usize = 50_000;
-    let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    let before = known().get_or_insert_default().0.get(path).cloned();
+    static KNOWN: Mutex<Option<HashMap<PathBuf, Arc<Directory>>>> = Mutex::new(None);
+    let before = lock(&KNOWN).get_or_insert_default().get(path).cloned();
     if let Some(same) = before.filter(|before| before.is_same(path)) {
         return same;
     }
     let read = Arc::new(Directory::read(path));
-    if read.stamp.is_some() {
-        let mut known = known();
-        let (all, size) = known.get_or_insert_default();
-        *size += 1 + read.names.as_ref().map_or(0, HashMap::len);
-        if *size > MOST {
-            all.clear();
-            *size = 0;
-        } else {
-            all.insert(path.to_owned(), read.clone());
-        }
+    let mut known = lock(&KNOWN);
+    let known = known.get_or_insert_default();
+    // These take a few MB.
+    if known.len() >= 2000 {
+        known.clear();
     }
+    known.insert(path.to_owned(), read.clone());
     read
 }
 
@@ -118,13 +123,12 @@ fn real_directory(disk: &Disk, path: &Path) -> PathBuf {
         // Such as `c:\`.
         return if cfg!(windows) { path.as_os_str().to_ascii_uppercase().into() } else { path.to_owned() };
     };
-    let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(real) = known().get_or_insert_default().get(path) {
+    if let Some(real) = lock(&KNOWN).get_or_insert_default().get(path) {
         return real.clone();
     }
     let parent = real_directory(disk, parent);
     let real = parent.join(real_name(&disk.directory(&parent).names, &parent, name).as_deref().unwrap_or(name));
-    known().get_or_insert_default().insert(path.to_owned(), real.clone());
+    lock(&KNOWN).get_or_insert_default().insert(path.to_owned(), real.clone());
     real
 }
 
@@ -141,7 +145,7 @@ fn normal(path: &Path) -> PathBuf {
     out
 }
 
-fn absolute(path: &Path) -> PathBuf {
+pub fn absolute(path: &Path) -> PathBuf {
     let is_part = |part: &str| !matches!(part, "" | "." | "..");
     // That of most files has this form already.
     if !cfg!(windows)
@@ -185,31 +189,44 @@ type Found = Result<Option<PathBuf>, String>;
 impl Disk {
     /// Something may have changed: JavaScript ran, or another compile starts.
     pub fn check_again(&self) {
-        self.turn.set(self.turn.get() + 1);
+        lock(&self.directories).1 += 1;
     }
 
     fn directory(&self, path: &Path) -> Arc<Directory> {
-        let mut all = self.directories.borrow_mut();
-        let turn = self.turn.get();
-        if let Some((known, checked)) = all.get_mut(path) {
-            if *checked != turn {
-                if !known.is_same(path) {
-                    *known = directory(path);
-                }
-                *checked = turn;
-            }
-            return known.clone();
-        }
-        let new = directory(path);
-        all.insert(path.to_owned(), (new.clone(), turn));
-        new
+        let all = lock(&self.directories);
+        let (before, turn) = (all.0.get(path.as_os_str()).cloned(), all.1);
+        drop(all);
+        let now = match before {
+            Some((known, checked)) if checked == turn => return known,
+            Some((known, _)) if known.is_same(path) => known,
+            _ => directory(path),
+        };
+        lock(&self.directories).0.insert(path.into(), (now.clone(), turn));
+        now
     }
 
-    fn is_dir(&self, path: &Path) -> bool {
-        match (path.parent(), path.file_name().and_then(OsStr::to_str)) {
-            (Some(directory), Some(name)) => self.directory(directory).has(directory, name, false),
-            _ => system::is_dir(path),
+    /// The text of a file, which `read_early` may have.
+    pub fn read(&self, path: &Path) -> Result<String, String> {
+        let is_reading = |all: &mut HashMap<OsString, Early>| matches!(all.get(path.as_os_str()), Some(Early::Reading));
+        let mut all = self.is_read.wait_while(lock(&self.early), is_reading).unwrap_or_else(|e| e.into_inner());
+        let early = all.insert(path.into(), Early::Taken);
+        drop(all);
+        if let Some(Early::Read(text)) = early { Ok(text) } else { read(path) }
+    }
+
+    /// Reads a file for `read`, unless someone did, and calls `see` with the text.
+    pub fn read_early(&self, path: &Path, see: impl FnOnce(&str)) {
+        match lock(&self.early).entry(path.into()) {
+            Entry::Occupied(_) => return,
+            Entry::Vacant(place) => _ = place.insert(Early::Reading),
         }
+        // Whoever asks for a file with an error gets that.
+        let early = read(path).map_or(Early::Taken, |text| {
+            see(&text);
+            Early::Read(text)
+        });
+        lock(&self.early).insert(path.into(), early);
+        self.is_read.notify_one();
     }
 
     /// The path that Dart Sass gives a file: absolute, with its real name on
@@ -231,6 +248,19 @@ impl Disk {
         }
     }
 
+    /// The canonical path of the file that a path means.
+    pub fn locate(&self, path: &Path, import: bool) -> Found {
+        let early = lock(&self.found[usize::from(import)]).remove(path.as_os_str());
+        early.map_or_else(|| Ok(self.find(path, import)?.map(|found| self.canonical(&found))), Ok)
+    }
+
+    /// Does this for `locate`.
+    pub fn locate_early(&self, path: &Path, import: bool) -> Option<PathBuf> {
+        let found = self.find(path, import).ok()?.map(|found| self.canonical(&found));
+        lock(&self.found[usize::from(import)]).insert(path.into(), found.clone());
+        found
+    }
+
     /// The file that a path means, which may lack an ending and a `_`.
     pub fn find(&self, path: &Path, import: bool) -> Found {
         let named = matches!(path.extension().and_then(OsStr::to_str), Some("sass" | "scss" | "css"));
@@ -244,20 +274,15 @@ impl Disk {
             };
         }
         match self.without_ending(path, import)? {
-            None if self.is_dir(path) => self.without_ending(&path.join("index"), import),
+            None => self.without_ending(&path.join("index"), import),
             found => Ok(found),
         }
     }
 
     fn without_ending(&self, path: &Path, import: bool) -> Found {
         let ends = |ends: [&str; 3]| {
-            let mut found = self.existing(path, &ends);
-            // One in plain CSS only counts if there is no other.
-            let sass = found.partition_point(|path| !path.as_os_str().as_encoded_bytes().ends_with(b".css"));
-            if sass > 0 {
-                found.truncate(sass);
-            }
-            self.one(found)
+            let found = self.existing(path, &ends[..2]);
+            self.one(if found.is_empty() { self.existing(path, &ends[2..]) } else { found })
         };
         match if import { ends([".import.sass", ".import.scss", ".import.css"])? } else { None } {
             Some(found) => Ok(Some(found)),
@@ -275,7 +300,7 @@ impl Disk {
         };
         let (known, stem) = (self.directory(directory), &name[..name.len() - ends[0].len()]);
         let names = ends.iter().flat_map(|end| ["_", ""].map(|prefix| [prefix, stem, end].concat()));
-        names.filter(|name| known.has(directory, name, true)).map(|name| directory.join(name)).collect()
+        names.filter(|name| known.has(directory, name)).map(|name| directory.join(name)).collect()
     }
 
     fn one(&self, mut found: Vec<PathBuf>) -> Found {
@@ -330,13 +355,9 @@ pub fn url_of(path: &Path) -> String {
         _ if path.starts_with('/') => "file://",
         _ => "file:///",
     };
-    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/".contains(&byte);
-    if path.bytes().all(is_plain) {
-        return start.to_owned() + &path;
-    }
     let mut url = start.to_owned();
     for byte in path.bytes() {
-        if is_plain(byte) {
+        if byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/".contains(&byte) {
             url.push(byte as char);
         } else {
             url.push_str(&format!("%{byte:02X}"));

@@ -1,7 +1,7 @@
 //! The border to JavaScript elsewhere. An instance runs one compile at a time. A text
 //! of JSON goes over through `TEXT`: JavaScript asks for its place and fills it.
 
-use crate::system::{Entries, Stamp};
+use crate::system::Entries;
 use crate::{Answer, Answered, Done, Given, Question, Settings, Style, Syntax, run, syntax};
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
@@ -59,21 +59,12 @@ pub fn entries(directory: &Path) -> Option<Entries> {
     on_disk("names", directory).unwrap_or_default()
 }
 
-/// Asking for it would take as long as asking for the names.
-pub fn stamp(_: &Path) -> Option<Stamp> {
-    None
-}
-
 pub fn long_name(path: &Path) -> Option<String> {
     on_disk("longName", path).unwrap_or_default()
 }
 
 pub fn is_file(path: &Path) -> bool {
     on_disk("isFile", path).unwrap_or_default()
-}
-
-pub fn is_dir(path: &Path) -> bool {
-    on_disk("isDirectory", path).unwrap_or_default()
 }
 
 pub fn read(path: &Path) -> Result<String, String> {

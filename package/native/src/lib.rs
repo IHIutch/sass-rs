@@ -2,6 +2,7 @@
 //! How questions and answers get there is the only difference between the addon for
 //! Node.js (node.rs) and WebAssembly (wasm.rs).
 
+mod ahead;
 mod disk;
 #[cfg(not(target_arch = "wasm32"))]
 mod node;
@@ -10,12 +11,14 @@ mod values;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
+use ahead::Ahead;
 use disk::Disk;
 use sass_rs::host::{self, Context, Importer, Loaded, Reference, Syntax, Value};
 use sass_rs::{Failure, FileTree, Kind, Message, Messages, Options, Output, Spot, Style, Work, compile, watch};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use values::{Part, Reader, Writer};
 
 type Answered<T> = Result<T, String>;
@@ -185,7 +188,9 @@ fn syntax(name: Option<&str>) -> Syntax {
 /// What all importers of a compile share.
 struct Shared {
     line: Box<dyn Line>,
-    disk: Disk,
+    disk: Arc<Disk>,
+    /// Only if nothing but the engine can run during the compile.
+    ahead: RefCell<Option<Ahead>>,
     /// The entry, which its importer loads.
     url: String,
     entry: RefCell<(String, Syntax)>,
@@ -240,11 +245,11 @@ impl Remote<'_> {
 
     fn on_disk(&self, path: &Path, context: &Context, lower: bool) -> Answered<Option<String>> {
         let disk = &self.shared.disk;
-        let found = disk.find(path, context.from_import);
+        let found = if lower { disk.find(path, context.from_import) } else { disk.locate(path, context.from_import) };
         if !matches!(found, Ok(Some(_))) {
             self.shared.seen.borrow_mut().1.push(system::written(path));
         }
-        Ok(found?.map(|path| disk::url_of(&if lower { disk::lower(&path) } else { disk.canonical(&path) })))
+        Ok(found?.map(|path| disk::url_of(&if lower { disk::lower(&path) } else { path })))
     }
 }
 
@@ -327,7 +332,9 @@ impl Importer for Remote<'_> {
         } else {
             let path = disk::path_of(url);
             self.shared.seen.borrow_mut().0.push(url.to_owned());
-            Loaded { text: disk::read(&path)?, syntax: syntax_of(&path), source_map_url: own }
+            let text = self.shared.disk.read(&path)?;
+            self.shared.ahead.borrow_mut().iter_mut().for_each(|ahead| ahead.loaded(&path, &text));
+            Loaded { text, syntax: syntax_of(&path), source_map_url: own }
         };
         self.shared.size.set(self.shared.size.get() + loaded.text.len());
         if let (Some(texts), Some(name)) = (&self.shared.texts, &loaded.source_map_url) {
@@ -517,7 +524,7 @@ fn with_output(output: Output, settings: &Settings, shared: &Shared) -> Done {
 
 /// Compiles for as long as JavaScript wants, or once if there is no session.
 fn run(mut settings: Settings, line: Box<dyn Line>, keep: bool) {
-    let disk = Disk::default();
+    let disk = Arc::<Disk>::default();
     let file = settings.file.take().map(PathBuf::from);
     let path = file.as_ref().map(|file| disk.canonical(file));
     settings.url = match &path {
@@ -531,6 +538,7 @@ fn run(mut settings: Settings, line: Box<dyn Line>, keep: bool) {
     let shared = Shared {
         line,
         disk,
+        ahead: Default::default(),
         url,
         entry,
         texts,
@@ -612,7 +620,16 @@ fn run(mut settings: Settings, line: Box<dyn Line>, keep: bool) {
     let tell = |result, work| shared.line.finish(done(result, work, &settings, &shared, &options.style));
     let tree = FileTree::default();
     if !keep {
-        return tell(compile(&tree, &settings.url, &options), Work::default());
+        // JavaScript could change files before the engine gets to them.
+        if functions.is_empty() && settings.importers.iter().all(|way| ["disk", "here"].contains(&way.kind.as_str())) {
+            let load_paths = settings.importers.iter().filter_map(|way| Some(way.directory.as_ref()?.into()));
+            let mut ahead = Ahead::new(shared.disk.clone(), load_paths.collect());
+            ahead.loaded(&disk::path_of(&settings.url), &shared.entry.borrow().0);
+            *shared.ahead.borrow_mut() = Some(ahead);
+        }
+        let result = compile(&tree, &settings.url, &options);
+        *shared.ahead.borrow_mut() = None;
+        return tell(result, Work::default());
     }
     // What was edited is no secret: every compile loads all files again.
     watch(&tree, &settings.url, &options, &mut |result, work| {
