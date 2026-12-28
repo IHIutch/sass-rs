@@ -51,6 +51,23 @@ impl Directory {
     fn is_same(&self, path: &Path) -> bool {
         self.stamp.is_some() && self.stamp == system::stamp(path)
     }
+
+    /// Whether there is a file with this name in the directory, which has this path,
+    /// or else a directory.
+    fn has(&self, path: &Path, name: &str, file: bool) -> bool {
+        let look = || if file { system::is_file(&path.join(name)) } else { system::is_dir(&path.join(name)) };
+        // The system may take other names for the same.
+        let Some(names) = self.names.as_ref().filter(|_| name.is_ascii() && !name.contains('~')) else {
+            return look();
+        };
+        match names.get(&name.to_ascii_lowercase()) {
+            None => false,
+            Some(same) => {
+                let known = same.iter().find(|same| same.name == name).and_then(|same| same.is_file);
+                known.map_or_else(look, |is_file| is_file == file)
+            }
+        }
+    }
 }
 
 /// The same directory again if it didn't change since any compile of this process
@@ -125,6 +142,13 @@ fn normal(path: &Path) -> PathBuf {
 }
 
 fn absolute(path: &Path) -> PathBuf {
+    let is_part = |part: &str| !matches!(part, "" | "." | "..");
+    // That of most files has this form already.
+    if !cfg!(windows)
+        && path.to_str().and_then(|path| path.strip_prefix('/')).is_some_and(|path| path.split('/').all(is_part))
+    {
+        return path.to_owned();
+    }
     normal(&std::path::absolute(path).unwrap_or_else(|_| path.to_owned()))
 }
 
@@ -181,20 +205,11 @@ impl Disk {
         new
     }
 
-    fn is_file(&self, path: &Path) -> bool {
-        let (Some(directory), Some(name)) = (path.parent(), path.file_name().and_then(OsStr::to_str)) else {
-            return false;
-        };
-        // The system may take other names for the same.
-        if !name.is_ascii() || name.contains('~') {
-            return system::is_file(path);
+    fn is_dir(&self, path: &Path) -> bool {
+        match (path.parent(), path.file_name().and_then(OsStr::to_str)) {
+            (Some(directory), Some(name)) => self.directory(directory).has(directory, name, false),
+            _ => system::is_dir(path),
         }
-        let known = match self.directory(directory).names.as_ref().map(|names| names.get(&name.to_ascii_lowercase())) {
-            None => None,
-            Some(None) => Some(false),
-            Some(Some(same)) => same.iter().find(|same| same.name == name).and_then(|same| same.is_file),
-        };
-        known.unwrap_or_else(|| system::is_file(path))
     }
 
     /// The path that Dart Sass gives a file: absolute, with its real name on
@@ -222,36 +237,45 @@ impl Disk {
         if named {
             let stem = path.with_extension("");
             let end = &path.to_string_lossy()[stem.as_os_str().len()..];
-            let special = if import { self.one(self.with_partial(with(&stem, &[".import", end])))? } else { None };
+            let special = if import { self.one(self.existing(&stem, &[&format!(".import{end}")]))? } else { None };
             return match special {
                 Some(found) => Ok(Some(found)),
-                None => self.one(self.with_partial(path.to_owned())),
+                None => self.one(self.existing(path, &[""])),
             };
         }
         match self.without_ending(path, import)? {
-            None if system::is_dir(path) => self.without_ending(&path.join("index"), import),
+            None if self.is_dir(path) => self.without_ending(&path.join("index"), import),
             found => Ok(found),
         }
     }
 
     fn without_ending(&self, path: &Path, import: bool) -> Found {
-        let ends = |path: &Path| {
-            let all = |ends: &[&str]| ends.iter().flat_map(|end| self.with_partial(with(path, &[end]))).collect();
-            let found: Vec<_> = all(&[".sass", ".scss"]);
-            self.one(if found.is_empty() { all(&[".css"]) } else { found })
+        let ends = |ends: [&str; 3]| {
+            let mut found = self.existing(path, &ends);
+            // One in plain CSS only counts if there is no other.
+            let sass = found.partition_point(|path| !path.as_os_str().as_encoded_bytes().ends_with(b".css"));
+            if sass > 0 {
+                found.truncate(sass);
+            }
+            self.one(found)
         };
-        match if import { ends(&with(path, &[".import"]))? } else { None } {
+        match if import { ends([".import.sass", ".import.scss", ".import.css"])? } else { None } {
             Some(found) => Ok(Some(found)),
-            None => ends(path),
+            None => ends([".sass", ".scss", ".css"]),
         }
     }
 
-    /// Those that exist of a file and its partial.
-    fn with_partial(&self, path: PathBuf) -> Vec<PathBuf> {
-        let Some(name) = path.file_name() else { return Vec::new() };
-        let mut partial = std::ffi::OsString::from("_");
-        partial.push(name);
-        [path.with_file_name(partial), path].into_iter().filter(|path| self.is_file(path)).collect()
+    /// Those that exist of a path with one of these endings, and of their partials.
+    fn existing(&self, path: &Path, ends: &[&str]) -> Vec<PathBuf> {
+        let mut path = path.as_os_str().to_owned();
+        path.push(ends[0]);
+        let path = Path::new(&path);
+        let (Some(directory), Some(name)) = (path.parent(), path.file_name().and_then(OsStr::to_str)) else {
+            return Vec::new();
+        };
+        let (known, stem) = (self.directory(directory), &name[..name.len() - ends[0].len()]);
+        let names = ends.iter().flat_map(|end| ["_", ""].map(|prefix| [prefix, stem, end].concat()));
+        names.filter(|name| known.has(directory, name, true)).map(|name| directory.join(name)).collect()
     }
 
     fn one(&self, mut found: Vec<PathBuf>) -> Found {
@@ -270,12 +294,6 @@ fn with_large_drive(path: &Path) -> PathBuf {
         Some(at) if at < 3 && system::is_windows() => (text[..at].to_ascii_uppercase() + &text[at..]).into(),
         _ => path.to_owned(),
     }
-}
-
-fn with(path: &Path, more: &[&str]) -> PathBuf {
-    let mut path = path.as_os_str().to_owned();
-    more.iter().for_each(|more| path.push(more));
-    path.into()
 }
 
 /// The scheme of a URL, if it has one.
@@ -312,9 +330,13 @@ pub fn url_of(path: &Path) -> String {
         _ if path.starts_with('/') => "file://",
         _ => "file:///",
     };
+    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/".contains(&byte);
+    if path.bytes().all(is_plain) {
+        return start.to_owned() + &path;
+    }
     let mut url = start.to_owned();
     for byte in path.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/".contains(&byte) {
+        if is_plain(byte) {
             url.push(byte as char);
         } else {
             url.push_str(&format!("%{byte:02X}"));
@@ -325,6 +347,9 @@ pub fn url_of(path: &Path) -> String {
 
 /// Puts the bytes in that `%41` and the like stand for.
 pub fn decode(text: &str) -> String {
+    if !text.contains('%') {
+        return text.to_owned();
+    }
     let digit = |at: usize| (*text.as_bytes().get(at)? as char).to_digit(16);
     let (mut out, mut at) = (Vec::with_capacity(text.len()), 0);
     while let Some(&byte) = text.as_bytes().get(at) {
