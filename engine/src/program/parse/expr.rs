@@ -923,7 +923,12 @@ impl<'a> Parser<'_, 'a> {
             let target = behaves_as(function);
             let sym = self.v.intern_static(target);
             let slot = self.no_function();
-            let call = Call { quick: quick_for(target, &args), global: false, ..self.call_to(sym, sym, slot, args) };
+            let quick = if target == "color.channel" {
+                self.channel_read(args).unwrap_or(Quick::No)
+            } else {
+                quick_for(target, &args)
+            };
+            let call = Call { quick, global: false, ..self.call_to(sym, sym, slot, args) };
             let call = self.push_call(call);
             self.note_in_sight(call, target);
             return Ok(self.push(Expr::Call(call)));
@@ -1564,6 +1569,24 @@ impl<'a> Parser<'_, 'a> {
 
     pub(super) fn ns_ref(&mut self, ns: u32, sym: u32) -> u32 {
         store(&mut self.ast.ns_refs, NsRef { env: self.env, ns, sym })
+    }
+
+    /// For color.channel($local, "name", $space: space), only the color can change.
+    fn channel_read(&self, args: Args) -> Option<Quick> {
+        if args.len != 2 || args.named_len != 1 || args.rest != NONE || args.keyword_rest != NONE {
+            return None;
+        }
+        let arg = |i: u32| self.ast.exprs[self.ast.extra[i as usize] as usize];
+        if !matches!(arg(args.start), Expr::Local(_)) || self.v.text(self.ast.extra[args.named as usize]) != "space" {
+            return None;
+        }
+        let Expr::Lit(name) = arg(args.start + 1) else { return None };
+        let Expr::Lit(space) = arg(args.named + 1) else { return None };
+        let K::Str(true, name) = self.ast.lits[name as usize].k() else { return None };
+        let K::Str(false, space) = self.ast.lits[space as usize].k() else { return None };
+        let space = color::Space::named(self.v.text(space))?;
+        let i = space.channels().iter().position(|c| c.name == self.v.text(name))?;
+        Some(Quick::Channel(space, i as u8))
     }
 
     pub(super) fn call_to(&self, name: u32, sym: u32, slot: u32, args: Args) -> Call {

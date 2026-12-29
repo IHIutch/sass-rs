@@ -159,9 +159,10 @@ pub const FOREIGN: u32 = 1 << 30;
 
 /// The commonest built-in functions, called with plain arguments. They skip
 /// the general call unless a stylesheet defines a function of the same name.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Quick {
     No,
+    Channel(crate::values::color::Space, u8),
     MapGet,
     MapHasKey,
     TypeOf,
