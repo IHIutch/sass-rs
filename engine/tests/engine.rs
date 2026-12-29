@@ -619,6 +619,18 @@ fn compares_and_prints_colors_of_every_space() {
     ]);
 }
 
+/// A constant channel and space still read the current color.
+#[test]
+fn channels_follow_the_local_color() {
+    let source = "@use 'sass:color' as c;\n\
+        @mixin channels($v) { a { h: c.channel($v, 'hue', $space: hsl); r: c.channel($v, 'red', $space: rgb); \
+        l: c.channel($v, 'lightness', $space: hsl) } } @include channels(red); @include channels(blue)";
+    assert_eq!(css(source), "a {\n  h: 0deg;\n  r: 255;\n  l: 50%;\n}\n\na {\n  h: 240deg;\n  r: 0;\n  l: 50%;\n}\n");
+    rejects(&[
+        "@use 'sass:color'; @function f($x) { @return color.channel($x, 'red', $space: rgb) } a { x: f(red); y: f(1) }",
+    ]);
+}
+
 #[test]
 fn modules_configure_forward_and_extend() {
     let out = run(&[

@@ -116,10 +116,14 @@ pub fn channel(e: &mut Values, a: &[V]) -> R<V> {
     let Some(i) = c.space.channels().iter().position(|c| c.name == name) else {
         return error(format!("$channel: Color {} has no channel named {name}.", show(e, &c)));
     };
+    Ok(read_channel(e, c, i))
+}
+
+pub fn read_channel(e: &mut Values, c: Color, i: usize) -> V {
     let channel = &c.space.channels()[i];
     // In this order, as Dart Sass rounds.
     let n = if channel.unit == "%" { c.ch[i] * 100.0 / channel.max } else { c.ch[i] };
-    Ok(with_unit(e, n, channel))
+    with_unit(e, n, channel)
 }
 
 /// A value of `channel` in the unit that shows it.

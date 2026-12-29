@@ -1750,7 +1750,15 @@ impl<'a> Engine<'a> {
     fn call(&mut self, id: u32, e: u32) -> R<V> {
         let call = &self.ast.calls[id as usize];
         let quick = call.quick;
-        if quick != Quick::No && self.vars.callable(&self.v, Kind::Function, call.sym, call.slot)? == NONE {
+        if let Quick::Channel(space, i) = quick {
+            let input = self.ast.extra[call.args.start as usize];
+            if let Expr::Local(slot) = self.ast.exprs[input as usize] {
+                if let K::Color(id) = self.local(slot).k() {
+                    let c = self.v.color_at(id).to(space);
+                    return Ok(builtins::read_channel(&mut self.v, c, i as usize));
+                }
+            }
+        } else if quick != Quick::No && self.vars.callable(&self.v, Kind::Function, call.sym, call.slot)? == NONE {
             let at = call.args.start as usize;
             let v = self.stored(self.ast.extra[at])?;
             if quick == Quick::TypeOf {

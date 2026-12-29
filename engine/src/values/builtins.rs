@@ -10,6 +10,7 @@ use super::number::*;
 use super::ops::*;
 use super::value::*;
 use colors::Update;
+pub use colors::read_channel;
 use legacy_colors::filter;
 
 mod colors;
