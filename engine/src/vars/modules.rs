@@ -748,17 +748,27 @@ impl Vars {
     }
 
     fn show_all(&mut self, v: &mut Values, env: usize, by: u32, rule: Forward, module: u32) -> R<()> {
-        let (to, Forward { prefix, show, hide, .. }) = (&mut self.envs[env], rule);
-        if prefix == NONE && !show && !hide && to.forwarded.is_empty() && self.slots.members_of(module).is_empty() {
-            // The same names again, which is common for a file that only has
-            // `@forward`s, so there is no need to look at each.
-            let from = self.forwarded(module);
-            let (forwarded, names) = (from.forwarded.iter().map(|f| Shown { by, ..*f }).collect(), from.names.clone());
-            (self.envs[env].forwarded, self.envs[env].names) = (forwarded, names);
-            return Ok(());
+        let Forward { prefix, show, hide, .. } = rule;
+        let mut shared = 0;
+        if prefix == NONE && !show && !hide && self.slots.members_of(module).is_empty() {
+            let (to, from) = (&self.envs[env], self.forwarded(module));
+            if to.forwarded.is_empty() {
+                // A file that only forwards other modules can pass on the whole index.
+                let forwarded = from.forwarded.iter().map(|f| Shown { by, ..*f }).collect();
+                (self.envs[env].forwarded, self.envs[env].names) = (forwarded, from.names.clone());
+                return Ok(());
+            }
+            // Two paths through a shared module often start with the same names.
+            // Keep the first rule for errors. A name alone cannot prove identity.
+            shared = to
+                .forwarded
+                .iter()
+                .zip(&from.forwarded)
+                .take_while(|(a, b)| (a.member, a.sym, a.slot) == (b.member, b.sym, b.slot))
+                .count();
         }
         let mut clash = None;
-        let exports = self.exports(v, module);
+        let exports = self.exports(v, module, shared);
         self.envs[env].names.reserve(exports.len());
         for (member, inner, slot) in exports {
             let sym = rule.renamed(v, inner);
@@ -792,13 +802,13 @@ impl Vars {
         &self.envs[self.all[module as usize].env as usize]
     }
 
-    /// Every member that users of a module see. A `@forward` can give a name
-    /// that looks private, which it is not.
-    fn exports(&self, v: &Values, module: u32) -> Vec<(Member, u32, u32)> {
+    /// Public members after skipping the forwarded names already in place.
+    /// A `@forward` can give a name that looks private, which it is not.
+    fn exports(&self, v: &Values, module: u32, shared: usize) -> Vec<(Member, u32, u32)> {
         let members = self.slots.members_of(module);
         let own = members.iter().filter(|m| self.slots.defined(m.0, m.2) && !is_private(v, m.1));
         // Its own members come first.
-        let forwarded = self.forwarded(module).forwarded.iter().map(|m| (m.member, m.sym, m.slot));
+        let forwarded = self.forwarded(module).forwarded[shared..].iter().map(|m| (m.member, m.sym, m.slot));
         let forwarded = forwarded.filter(|m| members.is_empty() || self.own(v, module, m.0, m.1).is_none());
         own.copied().chain(forwarded).collect()
     }
