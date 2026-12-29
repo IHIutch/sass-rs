@@ -732,6 +732,25 @@ fn keeps_comments_on_their_line() {
     ]);
 }
 
+/// Two paths to the same variables can agree on a prefix and then diverge.
+#[test]
+fn forwards_from_a_common_module() {
+    let files = [
+        ("a.scss", "@use 'both'; both.$x: 7; a { x: both.$x both.$left both.$right }"),
+        ("both.scss", "@forward 'left'; @forward 'right';"),
+        ("shared.scss", "$x: 1; $y: 2;"),
+        ("left.scss", "@forward 'shared'; @forward 'one';"),
+        ("right.scss", "@forward 'shared'; @forward 'two';"),
+        ("one.scss", "$left: 3;"),
+        ("two.scss", "$right: 4;"),
+    ];
+    assert_eq!(run(&files).unwrap(), "a {\n  x: 7 3 4;\n}\n");
+    assert_eq!(edits(&files, "two.scss", "4", "9"), [None; 2]);
+    let mut conflict = files;
+    conflict[6].1 = "$right: 4; $left: 5;";
+    assert!(run(&conflict).unwrap_err().contains("both define a variable named $left"));
+}
+
 /// `$module` is a namespace of the file with the call. A name counts there as
 /// that module's users see it.
 #[test]
