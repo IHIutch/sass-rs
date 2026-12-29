@@ -629,6 +629,39 @@ fn modules_configure_forward_and_extend() {
     assert_eq!(out.unwrap(), ".t, c {\n  w: 3px;\n}\n\nc {\n  w: 3px;\n}\n");
 }
 
+/// Extensions pass through modules with no rules of their own.
+#[test]
+fn extend_through_forwarded_modules() {
+    let files = [
+        ("a.scss", "@use 'bridge'; @use 'other'; .consumer { @extend .alias }"),
+        ("bridge.scss", "@forward 'middle';"),
+        ("middle.scss", "@use 'base'; .alias { @extend .target }"),
+        ("base.scss", ".target { color: red }"),
+        ("other.scss", ".unrelated { padding: 4px }"),
+    ];
+    assert_eq!(
+        run(&files).unwrap(),
+        ".target, .alias, .consumer {\n  color: red;\n}\n\n.unrelated {\n  padding: 4px;\n}\n"
+    );
+    assert_eq!(edits(&files, "other.scss", ".unrelated", ".alias"), [None; 2]);
+}
+
+/// Two extensions can clash where they meet even if there is no matching rule.
+#[test]
+fn extensions_clash_in_a_shared_module() {
+    let error = run(&[
+        ("a.scss", "@use 'left'; @use 'right';"),
+        ("left.scss", "@use 'base'; @media screen { .same { @extend .absent !optional } }"),
+        ("right.scss", "@use 'base'; @media print { .same { @extend .absent !optional } }"),
+        ("base.scss", ".unrelated { a: b }"),
+    ])
+    .unwrap_err();
+    assert!(
+        error.starts_with("Error: You may not @extend the same selector from within different media queries."),
+        "{error}"
+    );
+}
+
 /// `@extend` reaches the modules a file uses, not the ones that use it.
 #[test]
 fn extend_only_reaches_used_modules() {

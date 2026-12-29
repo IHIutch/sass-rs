@@ -1806,9 +1806,31 @@ impl<'e, 'a> Extender<'e, 'a> {
         self.extend_rules(&rules, &new)
     }
 
-    /// Carries every extension to the modules it reaches. Fails if one matches
-    /// nothing.
+    /// A module needs incoming extensions only if it or a module it uses
+    /// has a rule mentioning a target, or an extension that could change.
+    fn needs_extensions(&self, modules: &ModuleGraph, all: &[Extend]) -> Option<Vec<bool>> {
+        // Even without a rule, two extensions can meet and clash over their media queries.
+        let mut media = all.iter().filter_map(|e| e.media.map(|m| m.0));
+        if modules.so_far
+            || modules.users_first.len() < 2
+            || media.next().is_some_and(|first| media.any(|m| m != first))
+        {
+            return None;
+        }
+        let mut needed = vec![false; self.stores.len()];
+        for &module in modules.users_first.iter().rev() {
+            let local = if module == self.module as usize { &self.store } else { &self.stores[module] };
+            needed[module] = !local.rules.is_empty()
+                || !local.extensions.is_empty()
+                || modules.upstream[module].iter().any(|&up| needed[up as usize]);
+        }
+        Some(needed)
+    }
+
+    /// Carries extensions to the modules they can affect. Fails if a
+    /// required extension matches nothing.
     fn cross_modules(&mut self, modules: &ModuleGraph, all: &[Extend]) -> R<()> {
+        let needed = self.needs_extensions(modules, all);
         let mut users: Vec<Vec<usize>> = vec![Vec::new(); self.stores.len()];
         let mut unmatched: Vec<(u32, u32)> = Vec::new();
         for &module in &modules.users_first {
@@ -1825,7 +1847,11 @@ impl<'e, 'a> Extender<'e, 'a> {
                 unmatched.retain(|(_, origin)| !found.contains(origin));
             }
             if !self.store.extensions.is_empty() {
-                modules.upstream[module].iter().for_each(|&up| users[up as usize].push(module));
+                for &up in modules.upstream[module] {
+                    if needed.as_ref().is_none_or(|need| need[up as usize]) {
+                        users[up as usize].push(module);
+                    }
+                }
             }
         }
         if let Some(&(target, origin)) = unmatched.first().filter(|_| !modules.so_far) {
