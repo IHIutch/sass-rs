@@ -1725,8 +1725,10 @@ impl<'a> Engine<'a> {
 
     /// Runs a user function that was entered, whose arguments sit at `base`.
     fn run_function(&mut self, id: u32, base: usize, args: usize, at: Span) -> R<V> {
+        let Callable { env, outer, rest, .. } = self.ast.callables[id as usize];
         let given = &self.run.stack[base..base + args];
-        let call = match self.vars.enter_function(id, given) {
+        let by_item = rest && outer == NONE && !self.origins.on && self.watch.is_none();
+        let call = match self.vars.enter_function(id, given, by_item.then_some(&self.v)) {
             Ok(result) => {
                 self.run.stack.truncate(base);
                 self.run.frames.pop();
@@ -1734,7 +1736,6 @@ impl<'a> Engine<'a> {
             }
             Err(call) => call,
         };
-        let Callable { env, outer, .. } = self.ast.callables[id as usize];
         if self.origins.on || outer != NONE {
             // What it says or returns depends on more than its arguments.
             self.vars.impure();

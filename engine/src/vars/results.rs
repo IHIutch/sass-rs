@@ -6,6 +6,38 @@ use super::slots::Slots;
 use crate::values::*;
 use std::ops::Range;
 
+/// Binding a rest parameter makes a new list on every call. For short
+/// positional lists compare the items and separator instead of the list ID.
+/// Keep the ID for keywords, since the call has to account for reading them.
+#[derive(PartialEq)]
+struct Arguments<'a> {
+    fixed: &'a [V],
+    rest: Option<(Sep, &'a [V])>,
+}
+
+impl<'a> Arguments<'a> {
+    fn new(args: &'a [V], rest: Option<&'a Values>) -> Self {
+        if let (Some(v), Some((last, fixed))) = (rest, args.split_last()) {
+            if let K::List(id) = last.k() {
+                let list = v.list_at(id);
+                if list.keywords == NO_KEYWORDS && !list.brackets && list.len <= 4 {
+                    return Self { fixed, rest: Some((list.sep, list.items())) };
+                }
+            }
+        }
+        Self { fixed: args, rest: None }
+    }
+
+    fn hash(&self, callable: u32) -> u64 {
+        let item = |hash, v: &V| mix(hash ^ v.words().0, v.words().1);
+        let hash = self.fixed.iter().fold(u64::from(callable), item);
+        match self.rest {
+            Some((sep, items)) => items.iter().fold(mix(hash, sep as u64), item),
+            None => hash,
+        }
+    }
+}
+
 struct Entry {
     callable: u32,
     args: Range<usize>,
@@ -102,13 +134,21 @@ impl Results {
 
     /// The result of a call if it is known. Otherwise the call runs until
     /// `leave`.
-    pub fn enter(&mut self, slots: &Slots, seen: &mut Recorder, callable: u32, args: &[V]) -> Result<V, Running> {
-        let hash = args.iter().fold(u64::from(callable), |hash, v| mix(hash ^ v.words().0, v.words().1));
+    pub fn enter(
+        &mut self,
+        slots: &Slots,
+        seen: &mut Recorder,
+        callable: u32,
+        args: &[V],
+        rest: Option<&Values>,
+    ) -> Result<V, Running> {
+        let key = Arguments::new(args, rest);
+        let hash = key.hash(callable);
         if let Some(entry) = self.entries.get(&hash) {
             let deps = entry.deps.clone();
             let fresh = |&(what, value): &(u32, V)| seen.value(slots, what) == value;
             if entry.callable == callable
-                && self.args[entry.args.clone()] == *args
+                && Arguments::new(&self.args[entry.args.clone()], rest) == key
                 && self.deps[deps.clone()].iter().all(fresh)
             {
                 let result = entry.result;
