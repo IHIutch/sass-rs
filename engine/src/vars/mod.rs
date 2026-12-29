@@ -326,8 +326,8 @@ impl Vars {
 
     /// The result of a call if it is known. Otherwise the call runs until
     /// `leave_function`.
-    pub fn enter_function(&mut self, callable: u32, args: &[V]) -> Result<V, Running> {
-        self.results.enter(&self.slots, &mut self.recorder, callable, args)
+    pub fn enter_function(&mut self, callable: u32, args: &[V], rest: Option<&Values>) -> Result<V, Running> {
+        self.results.enter(&self.slots, &mut self.recorder, callable, args, rest)
     }
 
     pub fn leave_function(&mut self, call: Running, result: V) {

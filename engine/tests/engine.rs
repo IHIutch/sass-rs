@@ -504,6 +504,28 @@ fn function_results_follow_globals() {
     assert_eq!(css(source), "a {\n  b: 1;\n}\n\nc {\n  d: 1;\n  e: 5;\n}\n");
 }
 
+/// Equal positional arguments can share results, but their separator and
+/// keywords are visible to Sass. The arguments themselves may have effects.
+#[test]
+fn function_results_with_rest_arguments() {
+    let source = "@use 'sass:list'; @use 'sass:meta';\n\
+        @function f($n, $args...) { @return $n list.separator($args) list.nth($args, 1) meta.inspect(meta.keywords($args)); }\n\
+        a { x: f(1, (a b)...); y: f(1, a, b); z: f(2, a, b); w: f(1, b, a); k: f(1, a, b, $c: 3) }";
+    assert_eq!(
+        css(source),
+        "a {\n  x: 1 space a ();\n  y: 1 comma a ();\n  z: 2 comma a ();\n  w: 1 comma b ();\n  k: 1 comma a (c: 3);\n}\n"
+    );
+    rejects(&["@function f($args...) { @return 1 } a { x: f(1); y: f(1, $unused: 2) }"]);
+
+    let source = "$n: 0; @function next() { $n: $n + 1 !global; @return 1 }\n\
+        @function get($args...) { @return $n } @function outer($args...) { @return get($args...) }\n\
+        a { x: get(1); y: outer(1); z: outer(next()); w: outer(next()) }";
+    assert_eq!(css(source), "a {\n  x: 0;\n  y: 0;\n  z: 1;\n  w: 2;\n}\n");
+
+    let source = "@function f($args...) { @warn 'again'; @return 1 } a { x: f(1) f(1) }";
+    assert_eq!(says(source, Messages::Some), ["WARNING: again", "WARNING: again"]);
+}
+
 /// Which variable a name means, in blocks and loops.
 #[test]
 fn finds_the_variable_in_sight() {
