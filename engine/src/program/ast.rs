@@ -302,6 +302,7 @@ pub enum Stmt {
     /// Run of (condition or NONE, body start, body length) in `extra`.
     If(u32, u32),
     Each(u32),
+    EachWithSetup(u32),
     For(u32),
     While(u32, Block),
     Include(u32),
@@ -437,6 +438,7 @@ pub struct Ast {
     pub params: Vec<Param>,
     pub callables: Vec<Callable>,
     pub eaches: Vec<Each>,
+    pub prepared_eaches: Vec<(Each, super::Setup)>,
     pub fors: Vec<For>,
     pub sights: Vec<Sight>,
     pub set_sights: Vec<SetSight>,

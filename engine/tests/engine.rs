@@ -189,6 +189,10 @@ fn maps_values_to_where_they_were_written() {
     let sources = [
         ("$x:\n  1px;\n@function f($y) { @return $y }\n.a {\n  b: $x;\n  c: f($x);\n}\n", "AAGA;EACE,GAHA;EAIA"),
         (
+            "@mixin m($x) { @each $i in 1, 2, 3, 4 {\n  $a: $x; $b: $a; $c: $b; .x#{$i} { z: $c }\n  @if $i == 2 { $x: 5px } } }\n@include m(5px);",
+            "AAC0B;EAAU,GAEzB;;;AAFe;EAAU,GAEzB;;;AAFe;EAAU,GAChB;;;AADM;EAAU,GAChB",
+        ),
+        (
             "@use 'sass:meta';\n@mixin m($y, $z...) { a: $y; b: $z;\n  c: ($y); }\n.a {\n  $l: 1;\n  \
              @include m(\n    2, 3);\n  @include meta.apply(meta.get-mixin(m),\n    4, 5);\n  \
              @if true { $l: 2; }\n  d: $l;\n}\n",
@@ -355,6 +359,29 @@ fn mixes_the_two_syntaxes() {
     assert_eq!(run(&[("a.sass", "$x: 1\na\n  b\n    c: $x\n")]).unwrap(), css);
     assert_eq!(run(&[("b.scss", "@import 'a';"), ("a.sass", "=m\n  a b\n    c: 1\n+m\n")]).unwrap(), css);
     assert_eq!(run(&[("b.sass", "@import a\n+m"), ("a.scss", "@mixin m { a b { c: 1 } }")]).unwrap(), css);
+}
+
+/// A loop body can replace both its input and an intermediate result.
+#[test]
+fn each_refreshes_local_values() {
+    let source = "@mixin m($o) { @each $n in 1, 2, 3, 4 {\n\
+        $a: map-get($o, a); $b: if($a == 1, x, y); $c: map-get($o, c);\n\
+        .k#{$n} { z: $a $b $c }\n\
+        @if $n == 2 { $o: (a:2,c:4) } @if $n == 3 { $a: 10 }\n\
+        } } @include m((a:1,c:5))";
+    assert_eq!(
+        css(source),
+        ".k1 {\n  z: 1 x 5;\n}\n\n.k2 {\n  z: 1 x 5;\n}\n\n.k3 {\n  z: 2 y 4;\n}\n\n.k4 {\n  z: 2 y 4;\n}\n"
+    );
+}
+
+/// A global name can resolve to a function with effects.
+#[test]
+fn each_calls_an_overridden_builtin_every_time() {
+    let source = "$i: 0; @function map-get($map, $key) { $i: $i + 1 !global; @return $i }\n\
+        @mixin m($v) { @each $n in 1, 2, 3 { $a: map-get($v, x); $b: $a; $c: $b; a { x: $c } } }\n\
+        @include m((x: 9));";
+    assert_eq!(css(source), "a {\n  x: 1;\n}\n\na {\n  x: 2;\n}\n\na {\n  x: 3;\n}\n");
 }
 
 /// The fast path for numeric loops gives what the interpreter gives. The

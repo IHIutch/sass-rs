@@ -1272,7 +1272,7 @@ impl<'a> Parser<'_, 'a> {
         let list = self.expression()?;
         let (_, slots, body) = self.loop_scope(&syms, false)?;
         let vars = self.tpl(&slots);
-        Ok(Stmt::Each(store(&mut self.ast.eaches, Each { vars: vars.start, vars_len: vars.len, list, body })))
+        Ok(self.ast.each_statement(Each { vars: vars.start, vars_len: vars.len, list, body }))
     }
 
     fn for_rule(&mut self) -> R<Stmt> {
