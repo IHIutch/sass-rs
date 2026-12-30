@@ -546,6 +546,17 @@ fn finds_variables_that_may_not_exist() {
     assert_eq!(used("@use 'a' as *; @if true { $x: 2 } b { c: $x }"), "b {\n  c: 1;\n}\n");
 }
 
+/// Positional extras keep their order, even when evaluating them needs another frame.
+#[test]
+fn binds_positional_extras_in_order() {
+    let source = "@use 'sass:list'; $n: 0;\n\
+        @function next() { $n: $n + 1 !global; @return $n }\n\
+        @function pack($x: 0, $rest...) { @return $x list.length($rest) $rest }\n\
+        @mixin emit($x, $args...) { a { b: $x; c: $args; d: pack(); e: pack(1, 2, 3, 4, 5, 6) } }\n\
+        @include emit(next(), next(), next())";
+    assert_eq!(css(source), "a {\n  b: 1;\n  c: 2, 3;\n  d: 0 0;\n  e: 1 5 2, 3, 4, 5, 6;\n}\n");
+}
+
 /// Equal colors share an id, but keep the way each was written.
 #[test]
 fn loads_css_in_a_block() {

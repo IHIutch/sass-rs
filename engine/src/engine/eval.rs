@@ -1340,7 +1340,7 @@ impl<'a> Engine<'a> {
         let decl = self.ast.callables[id as usize];
         let base = self.run.stack.len();
         let params = decl.params_len as usize;
-        if args.rest != NONE || args.named_len > 0 || args.len as usize > params {
+        if args.rest != NONE || args.named_len > 0 || (!decl.rest && args.len as usize > params) {
             let list = self.arg_list_of(args)?;
             self.enter(at, runs)?;
             return self.bind_list(id, base, list, at);
@@ -1355,10 +1355,14 @@ impl<'a> Engine<'a> {
             self.run.stack.push(v);
         }
         self.enter(at, runs)?;
+        // Positional extras already follow the fixed arguments on the stack.
+        let rest = decl.rest.then(|| {
+            let extras = self.run.stack.get(base + params..).unwrap_or_default();
+            self.v.arg_list(extras, Sep::Comma, false, NO_KEYWORDS)
+        });
         self.run.stack.resize(base + params, V::Undef);
-        if decl.rest {
+        if let Some(v) = rest {
             self.note_rest(at);
-            let v = self.v.arg_list(&[], Sep::Comma, false, NO_KEYWORDS);
             self.run.stack.push(v);
         }
         Ok((base, params + usize::from(decl.rest)))
