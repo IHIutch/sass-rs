@@ -298,6 +298,11 @@ impl Vars {
         Ok(())
     }
 
+    /// All the named calls still resolve to built-ins.
+    pub fn simple_calls(&self, slots: &[u32]) -> bool {
+        !self.any_stars && slots.iter().all(|&s| !self.defined(Member::Function, s))
+    }
+
     /// Whether a slot holds a function or mixin.
     pub fn defined(&self, member: Member, slot: u32) -> bool {
         self.slots.defined(member, slot)

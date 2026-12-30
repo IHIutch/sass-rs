@@ -646,7 +646,12 @@ impl<'a> Engine<'a> {
                 return Ok(true);
             }
             Stmt::Each(id) => {
-                if self.each(id)? {
+                if self.each(self.ast.eaches[id as usize], Self::exec)? {
+                    return Ok(true);
+                }
+            }
+            Stmt::EachWithSetup(id) => {
+                if self.each_with_setup(id)? {
                     return Ok(true);
                 }
             }
@@ -888,8 +893,19 @@ impl<'a> Engine<'a> {
 
     // ---- loops ----------------------------------------------------------
 
-    fn each(&mut self, id: u32) -> R<bool> {
-        let each = self.ast.eaches[id as usize];
+    fn each_with_setup(&mut self, id: u32) -> R<bool> {
+        let (each, plan) = self.ast.prepared_eaches[id as usize];
+        if self.watch.is_some() || self.vars.recorder.on {
+            return self.each(each, Self::exec);
+        }
+        let mut memo = None;
+        self.each(each, |e, body| {
+            let body = e.after_setup(body, &plan, &mut memo)?;
+            e.exec(body)
+        })
+    }
+
+    fn each(&mut self, each: Each, mut run: impl FnMut(&mut Self, Block) -> R<bool>) -> R<bool> {
         let v = self.expr(each.list)?;
         // The body can change the variable that holds the list.
         let origin = self.origin_if_on(each.list);
@@ -899,7 +915,7 @@ impl<'a> Engine<'a> {
                 let (a, b) = (slot(self, 0), slot(self, 1));
                 self.set_item(a, entry.key, each.list, origin)?;
                 self.set_item(b, entry.value, each.list, origin)?;
-                if self.exec(each.body)? {
+                if run(self, each.body)? {
                     return Ok(true);
                 }
             }
@@ -918,11 +934,38 @@ impl<'a> Engine<'a> {
                     self.set_item(s, v, each.list, origin)?;
                 }
             }
-            if self.exec(each.body)? {
+            if run(self, each.body)? {
                 return Ok(true);
             }
         }
         Ok(false)
+    }
+
+    /// Only skip statements that completed successfully without a message and
+    /// left the same inputs, outputs, source locations and function bindings.
+    fn after_setup(&mut self, body: Block, plan: &Setup, memo: &mut Option<[(V, u32); 8]>) -> R<Block> {
+        if !self.vars.simple_calls(&plan.calls[..plan.functions]) {
+            *memo = None;
+            return Ok(body);
+        }
+        let slots = &plan.locals[..plan.count];
+        let read = |e: &Self, s: u32| {
+            let origin = if e.origins.on { e.origins.of_local(e.run.base + s as usize) } else { NONE };
+            (e.local(s), origin)
+        };
+        if !memo.as_ref().is_some_and(|values| slots.iter().zip(values).all(|(&s, &v)| read(self, s) == v)) {
+            let messages = self.said.texts.len();
+            self.exec(Block { start: body.start, len: plan.len })?;
+            if self.said.texts.len() == messages {
+                let values = memo.get_or_insert([(V::Undef, NONE); 8]);
+                for (&s, v) in slots.iter().zip(values) {
+                    *v = read(self, s);
+                }
+            } else {
+                *memo = None;
+            }
+        }
+        Ok(Block { start: body.start + plan.len, len: body.len - plan.len })
     }
 
     /// Sets a variable of `@each` to `v`, which comes out of the list `e`. If

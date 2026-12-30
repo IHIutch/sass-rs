@@ -3,6 +3,8 @@
 
 mod ast;
 mod parse;
+mod setup;
 
 pub use ast::*;
 pub use parse::{End, Parser, Part, Whole};
+pub use setup::Setup;
