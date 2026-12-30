@@ -355,6 +355,36 @@ fn unit_or_percent(e: &Values, v: V, name: &str, max: f64) -> R<f64> {
     }
 }
 
+/// Repeated numeric triples often build the same color. Restrict reuse to
+/// the units that need neither conversion nor a deprecation warning.
+pub fn hsl(e: &mut Values, a: &[V]) -> R<V> {
+    let compute = |e: &mut Values| legacy(e, a, "hsl", Space::Hsl);
+    let [h, s, l, alpha] = *a else { return compute(e) };
+    if !alpha.is_undef()
+        || !matches!(s.k(), K::Num(PERCENT, _))
+        || !matches!(l.k(), K::Num(PERCENT, _))
+        || !matches!(h.k(), K::Num(u, _) if u == 0 || u == e.intern("deg"))
+    {
+        return compute(e);
+    }
+    let args = [h, s, l];
+    let hash = args.iter().fold(0, |hash, v| {
+        let (a, b) = v.words();
+        super::mix(hash ^ a, b)
+    });
+    const N: usize = 64;
+    let i = hash as usize & (N - 1);
+    if e.hsl.is_empty() {
+        e.hsl.resize(N, ([V::Undef; 3], V::Undef));
+    }
+    if e.hsl[i].0 == args {
+        return Ok(e.hsl[i].1);
+    }
+    let value = compute(e)?;
+    e.hsl[i] = (args, value);
+    Ok(value)
+}
+
 /// `rgb()` or `hsl()`, which also take their channels one by one.
 pub fn legacy(e: &mut Values, a: &[V], function: &str, space: Space) -> R<V> {
     let count = a.iter().position(|v| v.is_undef()).unwrap_or(a.len());

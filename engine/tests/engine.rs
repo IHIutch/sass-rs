@@ -580,6 +580,18 @@ fn loads_css_in_a_block() {
     );
 }
 
+/// Repeating the numeric channels does not bypass alpha, units or argument effects.
+#[test]
+fn numeric_hsl_arguments() {
+    let source = "$n: 0; @function hue-value() { $n: $n + 1 !global; @return 0 }\n\
+        a { x: hsl(hue-value(), 100%, 50%); y: hsl(hue-value(), 100%, 50%); z: $n;\n\
+        alpha: hsl(0, 100%, 50%, 0.5); turn: hsl(.5turn, 100%, 50%) }";
+    assert_eq!(
+        css(source),
+        "a {\n  x: hsl(0, 100%, 50%);\n  y: hsl(0, 100%, 50%);\n  z: 2;\n  alpha: hsla(0, 100%, 50%, 0.5);\n  turn: hsl(180, 100%, 50%);\n}\n"
+    );
+}
+
 #[test]
 fn equal_colors_keep_their_spelling() {
     assert_eq!(

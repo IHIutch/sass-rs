@@ -409,7 +409,7 @@ pub static BUILTINS: &[Builtin] = &[
     // Colors.
     f("rgb", &["red", "green", "blue", "alpha"], 1, |e, a| colors::legacy(e, a, "rgb", Space::Rgb)),
     f("rgba", &["red", "green", "blue", "alpha"], 1, |e, a| colors::legacy(e, a, "rgba", Space::Rgb)),
-    f("hsl", &["hue", "saturation", "lightness", "alpha"], 1, |e, a| colors::legacy(e, a, "hsl", Space::Hsl)),
+    f("hsl", &["hue", "saturation", "lightness", "alpha"], 1, colors::hsl),
     f("hsla", &["hue", "saturation", "lightness", "alpha"], 1, |e, a| colors::legacy(e, a, "hsla", Space::Hsl)),
     f("hwb", CHANNELS, 1, |e, a| colors::parse(e, "hwb", a[0], Some(Space::Hwb), "channels")),
     f("lab", CHANNELS, 1, |e, a| colors::parse(e, "lab", a[0], Some(Space::Lab), "channels")),
