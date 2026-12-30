@@ -238,6 +238,8 @@ pub struct Values<'a> {
     pub(super) scratch: String,
     /// Keyword arguments that something looked at. Others are an error.
     pub keywords_read: Vec<u32>,
+    /// Map id, string id and position (or NONE) for large maps.
+    positions: Vec<(u32, u32, u32)>,
     /// What `unique-id()` returned last, as a number.
     pub(super) last_id: u64,
     /// Whether anyone wants to know about warnings.
@@ -265,6 +267,7 @@ impl<'a> Values<'a> {
             callable_names: Vec::new(),
             scratch: String::new(),
             keywords_read: Vec::new(),
+            positions: Vec::new(),
             last_id: 0,
             tell: false,
             said: Vec::new(),
@@ -396,6 +399,29 @@ impl<'a> Values<'a> {
     pub fn map(&mut self, entries: &[MapEntry]) -> V {
         let ptr = self.grown(std::ptr::NonNull::dangling().as_ptr(), 0, entries);
         V::Map(store(&mut self.maps, Map { ptr, len: entries.len() as u32 }))
+    }
+
+    /// Maps are immutable, and quoting doesn't affect string equality.
+    /// Keep both hits and misses across calls to map.get and map.has-key.
+    pub fn map_position(&mut self, v: V, map: Map, key: V) -> Option<usize> {
+        const N: usize = 1024;
+        if map.len <= 16 {
+            return self.map_find(map, key);
+        }
+        let (K::Map(id), K::Str(_, text)) = (v.k(), key.k()) else {
+            return self.map_find(map, key);
+        };
+        if self.positions.is_empty() {
+            self.positions.resize(N, (NONE, NONE, NONE));
+        }
+        let i = mix(id.into(), text.into()) as usize & (N - 1);
+        let (m, s, pos) = self.positions[i];
+        if (m, s) == (id, text) {
+            return (pos != NONE).then_some(pos as usize);
+        }
+        let found = self.map_find(map, key);
+        self.positions[i] = (id, text, found.map_or(NONE, |p| p as u32));
+        found
     }
 
     pub fn map_find(&self, map: Map, key: V) -> Option<usize> {

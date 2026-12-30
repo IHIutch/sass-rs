@@ -1760,7 +1760,7 @@ impl<'a> Engine<'a> {
             let map = builtins::the_map(&self.v, v, "map")?;
             let last = &mut self.ast.last_keys[id as usize];
             if last.0 != [v, key] {
-                *last = ([v, key], self.v.map_find(map, key));
+                *last = ([v, key], self.v.map_position(v, map, key));
             }
             let found = last.1;
             if quick == Quick::MapHasKey {

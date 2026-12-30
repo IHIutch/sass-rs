@@ -432,6 +432,17 @@ fn follows_dart_sass_in_rare_cases() {
     gives(&cases);
 }
 
+/// A missing key and a null value are distinct, even after a merge.
+#[test]
+fn looks_up_strings_in_each_map() {
+    let source = "@use 'sass:map'; $m: ('last': null);\n\
+        @for $i from 1 through 20 { $m: map.set($m, 'k#{$i}', $i) }\n\
+        a { x: map.get($m, k19); y: map.has-key($m, new); z: map.get($m, 'last');\n\
+        u: map.has-key($m, last); v: map.get(map.set($m, new, 42), 'new');\n\
+        w: map.has-key($m, 'new'); q: map.get($m, 'k19') }";
+    assert_eq!(css(source), "a {\n  x: 19;\n  y: false;\n  u: true;\n  v: 42;\n  w: false;\n  q: 19;\n}\n");
+}
+
 /// Found with random stylesheets.
 #[test]
 fn keeps_known_bugs_fixed() {
