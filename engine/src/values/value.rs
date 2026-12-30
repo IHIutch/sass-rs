@@ -228,6 +228,7 @@ pub struct Values<'a> {
     pub(super) colors: Vec<Color>,
     /// Color ids by everything a color is made of.
     color_ids: Table<[u64; 5], u32>,
+    pub(super) hsl: Vec<([V; 3], V)>,
     pub(super) slashes: Vec<SlashNum>,
     pub(super) calcs: Vec<Calc<'a>>,
     pub(super) calc_ops: Vec<CalcOp>,
@@ -258,6 +259,7 @@ impl<'a> Values<'a> {
             maps: room(),
             colors: Vec::new(),
             color_ids: Table::default(),
+            hsl: Vec::new(),
             slashes: Vec::new(),
             calcs: Vec::new(),
             calc_ops: Vec::new(),
